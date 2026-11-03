@@ -220,7 +220,7 @@ class UniteCreatorRSS{
             if($dataItemsLimit > 0 && !empty($arrData))
                 $arrData = array_slice($arrData, 0, $dataItemsLimit, true);
 
-            $arrData = $this->sanitizeRssTitles($arrData);
+            $arrData = $this->sanitizeRssData($arrData);
 
             $data[$name] = $arrData;
         }
@@ -230,9 +230,11 @@ class UniteCreatorRSS{
 	}
 
 	/**
-	 * strip tags and scripts from item titles before they reach the template
+	 * feed values are printed by catalog templates, so clean every string first.
+	 * titles and other text become plain text. description and content keep safe HTML.
+	 * link and image fields keep only a normal URL.
 	 */
-	private function sanitizeRssTitles($arrRss){
+	private function sanitizeRssData($arrRss){
 
 		if(is_array($arrRss) == false)
 			return($arrRss);
@@ -240,41 +242,150 @@ class UniteCreatorRSS{
 		foreach($arrRss as $key => $value){
 
 			if(is_array($value)){
-				$arrRss[$key] = $this->sanitizeRssTitles($value);
+				$arrRss[$key] = $this->sanitizeRssData($value);
 				continue;
 			}
 
-			if(is_string($key) == false || is_string($value) == false)
+			if(is_string($value) == false)
 				continue;
 
-			$keyName = strtolower($key);
-
-			if($keyName !== "title" && substr($keyName, -6) !== "_title")
-				continue;
-
-			$arrRss[$key] = $this->sanitizeRssTitle($value);
+			$keyName = is_string($key) ? strtolower($key) : "";
+			$arrRss[$key] = $this->sanitizeRssScalar($keyName, $value);
 		}
 
 		return($arrRss);
 	}
 
 	/**
-	 * plain-text title: drop script and style blocks, then any remaining tags
+	 * clean one feed field
 	 */
-	private function sanitizeRssTitle($title){
+	private function sanitizeRssScalar($keyName, $value){
 
-		$title = preg_replace('/<(script|style)\b[^>]*>.*?(<\/\1>|$)/is', '', $title);
+		if($this->isRssUrlKey($keyName) == true)
+			return($this->sanitizeRssUrl($value));
 
-		if(is_string($title) == false)
-			$title = "";
+		if($this->isRssHtmlKey($keyName) == true)
+			return($this->sanitizeRssHtml($value));
 
-		$title = wp_strip_all_tags($title);
-		$title = preg_replace('/\s+/', ' ', $title);
+		return($this->sanitizeRssPlainText($value));
+	}
 
-		if(is_string($title) == false)
-			$title = "";
+	/**
+	 * link, enclosure, and image fields
+	 */
+	private function isRssUrlKey($keyName){
 
-		return(trim($title));
+		if($keyName === "link" || $keyName === "url" || $keyName === "guid")
+			return(true);
+
+		$suffixes = array("_url", "_href", "_link", "_src");
+
+		foreach($suffixes as $suffix){
+
+			$suffixLength = strlen($suffix);
+
+			if(strlen($keyName) >= $suffixLength && substr($keyName, -$suffixLength) === $suffix)
+				return(true);
+		}
+
+		return(false);
+	}
+
+	/**
+	 * fields that catalog templates print as HTML
+	 */
+	private function isRssHtmlKey($keyName){
+
+		$names = array("description", "content", "summary", "subtitle", "content_encoded");
+
+		if(in_array($keyName, $names, true) == true)
+			return(true);
+
+		$suffixes = array("_description", "_content", "_summary", "_encoded");
+
+		foreach($suffixes as $suffix){
+
+			$suffixLength = strlen($suffix);
+
+			if(strlen($keyName) >= $suffixLength && substr($keyName, -$suffixLength) === $suffix)
+				return(true);
+		}
+
+		return(false);
+	}
+
+	/**
+	 * decode nested entities so encoded markup is visible to the tag filter
+	 */
+	private function decodeRssTextEntities($value){
+
+		$value = str_replace("\0", "", $value);
+		$previous = null;
+		$passes = 0;
+
+		while($value !== $previous && $passes < 5){
+
+			$previous = $value;
+			$decoded = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, "UTF-8");
+
+			if(is_string($decoded) == false)
+				return("");
+
+			$value = $decoded;
+			$passes++;
+		}
+
+		return($value);
+	}
+
+	/**
+	 * plain text for titles, authors, and any other field a template may print
+	 */
+	private function sanitizeRssPlainText($value){
+
+		$value = $this->decodeRssTextEntities($value);
+		$value = preg_replace('/<(script|style)\b[^>]*>.*?(<\/\1>|$)/is', '', $value);
+
+		if(is_string($value) == false)
+			$value = "";
+
+		$value = wp_strip_all_tags($value);
+		$value = str_replace(array("<", ">"), "", $value);
+		$value = preg_replace('/\s+/', ' ', $value);
+
+		if(is_string($value) == false)
+			$value = "";
+
+		return(trim($value));
+	}
+
+	/**
+	 * description and content may contain formatting, but not scripts or event handlers
+	 */
+	private function sanitizeRssHtml($value){
+
+		$value = $this->decodeRssTextEntities($value);
+		$value = wp_kses_post($value);
+
+		if(is_string($value) == false)
+			$value = "";
+
+		return(trim($value));
+	}
+
+	/**
+	 * http(s) and other browser-safe schemes only
+	 */
+	private function sanitizeRssUrl($value){
+
+		$value = $this->decodeRssTextEntities($value);
+		$value = trim(wp_strip_all_tags($value));
+		$url = esc_url_raw($value);
+
+		if(is_string($url) == false)
+			return("");
+
+		return($url);
 	}
 	
 	/**

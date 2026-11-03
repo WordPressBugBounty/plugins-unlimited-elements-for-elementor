@@ -6,7 +6,7 @@ Requires at least: 5.7
 Tested up to: 7.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
-Stable tag: 2.0.27
+Stable tag: 2.0.28
 
 Elementor all-in-one addons pack with the best widgets for Elementor, offering 100+ free widgets, templates, and tools to create stunning websites!
 
@@ -941,6 +941,14 @@ The choice depends on your design preferences. If you want complete control, go 
 
 == Changelog ==
 
+
+=  2.0.28 - 2026-11-03 =
+
+* Fix: RSS feed items are cleaned before they reach the widget template, including fields nested inside an item
+* Fix: titles, authors, categories, and the other text fields are plain text. Encoded characters are decoded first, script and style blocks are removed, and any remaining tags are stripped. Extra spaces are collapsed
+* Fix: description, content, summary, and subtitle keep their formatting, but only the HTML WordPress allows in a post. Scripts, styles, and event handlers are removed
+* Fix: link, guid, enclosure, and image fields keep a normal web address. A javascript: or data: address is dropped, and tags inside the address are stripped
+* Fix: markup hidden inside HTML entities, such as an encoded script tag, is decoded before that cleanup, so it cannot slip through as text
 
 =  2.0.27 - 2026-10-29 =
 

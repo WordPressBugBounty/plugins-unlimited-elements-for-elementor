@@ -1,4 +1,14 @@
 
+
+version 2.0.28:
+
+* Fix: RSS feed items are cleaned before they reach the widget template, including fields nested inside an item
+* Fix: titles, authors, categories, and the other text fields are plain text. Encoded characters are decoded first, script and style blocks are removed, and any remaining tags are stripped. Extra spaces are collapsed
+* Fix: description, content, summary, and subtitle keep their formatting, but only the HTML WordPress allows in a post. Scripts, styles, and event handlers are removed
+* Fix: link, guid, enclosure, and image fields keep a normal web address. A javascript: or data: address is dropped, and tags inside the address are stripped
+* Fix: markup hidden inside HTML entities, such as an encoded script tag, is decoded before that cleanup, so it cannot slip through as text
+
+
 version 2.0.27:
 
 * Fix: an inline SVG icon is read only when the file is a real SVG inside the site directory. A query string or a backslash can no longer point that icon at wp-config.php or a file outside the site
