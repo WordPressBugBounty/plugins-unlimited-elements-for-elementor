@@ -234,7 +234,7 @@ class UniteCreatorRSS{
 	 * titles and other text become plain text. description and content keep safe HTML.
 	 * link and image fields keep only a normal URL.
 	 */
-	private function sanitizeRssData($arrRss){
+	public function sanitizeRssData($arrRss){
 
 		if(is_array($arrRss) == false)
 			return($arrRss);
@@ -351,6 +351,7 @@ class UniteCreatorRSS{
 
 		$value = wp_strip_all_tags($value);
 		$value = str_replace(array("<", ">"), "", $value);
+		$value = $this->stripRssShortcodes($value);
 		$value = preg_replace('/\s+/', ' ', $value);
 
 		if(is_string($value) == false)
@@ -365,12 +366,55 @@ class UniteCreatorRSS{
 	private function sanitizeRssHtml($value){
 
 		$value = $this->decodeRssTextEntities($value);
+		$value = $this->stripRssShortcodes($value);
 		$value = wp_kses_post($value);
 
 		if(is_string($value) == false)
 			$value = "";
 
+		// Tag removal can join a broken name into a real shortcode, so strip again.
+		$value = $this->stripRssShortcodes($value);
+
 		return(trim($value));
+	}
+
+	/**
+	 * remove registered shortcodes from a feed string.
+	 * the whole [[tag]] form goes too. strip_shortcodes() would turn that into [tag], and the page runs do_shortcode() later.
+	 */
+	private function stripRssShortcodes($value){
+
+		if(is_string($value) == false || $value === "")
+			return("");
+
+		if(strpos($value, "[") === false)
+			return($value);
+
+		if(function_exists("get_shortcode_regex") == false)
+			return($value);
+
+		global $shortcode_tags;
+
+		if(empty($shortcode_tags) || is_array($shortcode_tags) == false)
+			return($value);
+
+		$pattern = get_shortcode_regex(array_keys($shortcode_tags));
+		$passes = 0;
+		$previous = null;
+
+		while($value !== $previous && $passes < 3){
+
+			$previous = $value;
+			$stripped = preg_replace("/".$pattern."/", "", $value);
+
+			if(is_string($stripped) == false)
+				return("");
+
+			$value = $stripped;
+			$passes++;
+		}
+
+		return($value);
 	}
 
 	/**

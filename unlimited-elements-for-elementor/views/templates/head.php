@@ -99,7 +99,7 @@ if($uelm_isBFMode == true){
 	?>
 		<img class="uc-bf-banner__header" src="<?php echo esc_url($uelm_urlHeaderImage)?>">
 		
-		<img class="uc-bf-banner__counter" src="<?php echo esc_url('http://i.countdownmail.com/2mgwko.gif')?>" style="display:inline-block!important;width:100%!important;max-width:272px!important;" border="0" alt="countdownmail.com"/>
+		<img class="uc-bf-banner__counter" src="<?php echo esc_url('https://unlimited-elements.com/countdown-timer-image/countdown.php?id=black-friday'); ?>" width="300" height="60" alt="<?php echo esc_attr__('Black Friday ends soon', 'unlimited-elements-for-elementor'); ?>" style="display:block;border:0;max-width:100%;height:auto;">
 			
 	<?php endif?>
 

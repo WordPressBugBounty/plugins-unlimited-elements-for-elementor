@@ -1607,7 +1607,7 @@ class UniteCreatorTemplateEngineWork{
 			break;
 			case "get_nextprev_post_data":
 
-				$data = UniteFunctionsWPUC::getNextPrevPostData($arg1, $arg2);
+				$data = UniteFunctionsWPUC::getNextPrevPostData($arg1, $arg2, $arg3);
 
 				return($data);
 			break;

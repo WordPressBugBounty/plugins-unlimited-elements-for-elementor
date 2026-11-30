@@ -1,5 +1,13 @@
 
 
+version 2.0.29:
+
+* Fix: an inline SVG icon keeps a style attribute. Each declaration is checked the same way as any other attribute, and a script, an external address, or a css escape is removed. A style element is still removed
+* Fix: an inline SVG icon keeps an embedded PNG, JPEG, or WebP. Only a data:image address of that type is kept, and the bytes have to match, so a script or another SVG is still removed
+* Fix: carousels and listing grids keep the loop template stylesheet when WPML replaces the Elementor CSS file with the current document. The template file loads once, on the original page and on translations
+* Fix: fixed some security issues from patchstack
+
+
 version 2.0.28:
 
 * Fix: RSS feed items are cleaned before they reach the widget template, including fields nested inside an item

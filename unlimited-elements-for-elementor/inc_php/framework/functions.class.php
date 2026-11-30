@@ -656,7 +656,7 @@ class UniteFunctionsUC{
 		}
 
 		if($addStyleTag && !empty($output))
-			$output = "style=\"{$output}\"";
+			$output = "style=\"" . esc_attr($output) . "\"";
 
 
 		return($output);
@@ -3016,7 +3016,118 @@ class UniteFunctionsUC{
 		if(self::isEmptyColorString($color) == true)
 			return("");
 
-		return($color);
+		return(self::sanitizeCssPropertyValue($color));
+	}
+
+	/**
+	 * drop a CSS property value that can break a style element or inject extra rules
+	 */
+	public static function sanitizeCssPropertyValue($value){
+
+		if(is_string($value) == false)
+			return("");
+
+		$value = trim($value);
+
+		if($value === "")
+			return("");
+
+		if(preg_match('/[<>{}\\\\"\';\x00-\x1f]|\/\*/', $value))
+			return("");
+
+		if(preg_match('/(?:^|[^a-z0-9-])expression\s*\(/i', $value) || stripos($value, "javascript:") !== false)
+			return("");
+
+		return($value);
+	}
+
+	/**
+	 * font-family may include quotes, spaces and commas
+	 */
+	public static function sanitizeCssFontFamilyValue($value){
+
+		if(is_string($value) == false)
+			return("");
+
+		$value = trim($value);
+
+		if($value === "")
+			return("");
+
+		if(preg_match('/[<>{}\\\\\x00-\x1f]|\/\*/', $value))
+			return("");
+
+		if(stripos($value, "javascript:") !== false || stripos($value, "expression(") !== false)
+			return("");
+
+		return($value);
+	}
+
+	/**
+	 * class names used in CSS selectors and HTML class attributes
+	 */
+	public static function sanitizeCssClassName($value){
+
+		if(is_string($value) == false)
+			return("");
+
+		return(sanitize_html_class($value));
+	}
+
+	/**
+	 * keep only a CSS size token (after normalizeSize)
+	 */
+	public static function sanitizeCssSizeValue($value){
+
+		$value = self::normalizeSize($value);
+
+		if(is_string($value) == false)
+			return("");
+
+		$value = trim($value);
+
+		if($value === "")
+			return("");
+
+		if(preg_match('/^-?\d+(\.\d+)?(px|em|rem|%|vh|vw|pt|ex|ch|vmin|vmax)?$/i', $value) != 1)
+			return("");
+
+		return($value);
+	}
+
+	/**
+	 * custom font CSS: allowlisted declarations only, then drop style-tag breakout
+	 */
+	public static function sanitizeCustomCssDeclarations($css){
+
+		if(is_string($css) == false)
+			return("");
+
+		$css = safecss_filter_attr($css);
+
+		if($css === "")
+			return("");
+
+		if(preg_match('/[<>{}]|<\/style/i', $css))
+			return("");
+
+		return($css);
+	}
+
+	/**
+	 * CSS that will be printed inside a style element must not contain a closer
+	 */
+	public static function sanitizeCssForStyleTag($css){
+
+		if(is_string($css) == false)
+			return("");
+
+		$css = preg_replace('/<\/style/i', '', $css);
+
+		if(is_string($css) == false)
+			return("");
+
+		return($css);
 	}
 	
 	

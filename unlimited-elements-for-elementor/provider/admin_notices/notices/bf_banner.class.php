@@ -18,7 +18,7 @@ class UCAdminNoticeBFBanner extends UCAdminNoticeAbstract{
 	 */
 	public function getId(){
 		
-		return 'black_friday_25a';
+		return 'black_friday_26';
 	}
 	
 	/**
@@ -135,7 +135,7 @@ class UCAdminNoticeBFBanner extends UCAdminNoticeAbstract{
 		$htmlHeaderImage = "<img class=\"uc-bf-banner__header\" height='86' src=\"{$urlHeaderImage}\"> ";
 		
 		$htmlCounter = '
-			<img class="uc-bf-banner__counter" src="' . esc_url(GlobalsUC::$urlPluginImages . '2mgwko.gif') . '" style="display:inline-block!important;width:100%!important;max-width:272px!important;" border="0" alt="countdownmail.com"/>
+			<img class="uc-bf-banner__counter" src="' . esc_url('https://unlimited-elements.com/countdown-timer-image/countdown.php?id=black-friday') . '" width="300" height="60" alt="' . esc_attr__('Black Friday ends soon', 'unlimited-elements-for-elementor') . '" style="display:block;border:0;max-width:100%;height:auto;">
 		';
 		
 		$htmlText = "<div class='uc-bf-banner__text'>Give Your Elementor <br> Website <span>Superpowers</span></div>";

@@ -2875,6 +2875,8 @@ $css
 				
 				$css = "/* {$widgetText}: $title */" . self::BR2 . $css . self::BR2;
 
+				$css = UniteFunctionsUC::sanitizeCssForStyleTag($css);
+
 				if(self::$isBufferingCssActive == true){
 					//add css to buffer
 					if(!empty(self::$bufferBodyCss))
@@ -2892,6 +2894,7 @@ $css
 			//add css selectors
 			if($isAddSelectors == true){
 				$selectorsStyleID = "selectors_css_" . $this->generatedID;
+				$cssSelectors = UniteFunctionsUC::sanitizeCssForStyleTag($cssSelectors);
 
 				$output .= "\n<style id=\"$selectorsStyleID\" name=\"uc_selectors_css\">$cssSelectors</style>";
 			}

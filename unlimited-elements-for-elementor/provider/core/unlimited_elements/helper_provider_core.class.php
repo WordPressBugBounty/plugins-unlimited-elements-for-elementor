@@ -1208,6 +1208,45 @@ class HelperProviderCoreUC_EL{
 	}
 
 	/**
+	 * keep the loop template stylesheet when another plugin swaps the CSS file
+	 * WPML replaces the file Elementor is about to enqueue with the current document.
+	 * The listing template id is already the translation, and the item markup uses this file.
+	 */
+	public static function keepListingTemplateCssFile($cssFile){
+
+		if(UniteCreatorWpmlIntegrate::isWpmlExists() == false)
+			return($cssFile);
+
+		if(empty(GlobalsUnlimitedElements::$renderingDynamicData))
+			return($cssFile);
+
+		$templateID = (int)UniteFunctionsUC::getVal(GlobalsUnlimitedElements::$renderingDynamicData, "template_id");
+
+		if(empty($templateID))
+			return($cssFile);
+
+		$documentID = (int)self::$builderContentDocumentID;
+
+		//a template nested inside the loop item keeps the stylesheet WPML chose
+		if(!empty($documentID) && $documentID !== $templateID)
+			return($cssFile);
+
+		if(empty($cssFile) || is_object($cssFile) == false)
+			return($cssFile);
+
+		if(method_exists($cssFile, "get_post_id") == false)
+			return($cssFile);
+
+		if((int)$cssFile->get_post_id() === $templateID)
+			return($cssFile);
+
+		if(class_exists("\\Elementor\\Core\\Files\\CSS\\Post") == false)
+			return($cssFile);
+
+		return(\Elementor\Core\Files\CSS\Post::create($templateID));
+	}
+
+	/**
 	 * limit listing template CSS to one copy while this template renders
 	 */
 	private static function startListingTemplateCssGuard(){
@@ -1219,6 +1258,12 @@ class HelperProviderCoreUC_EL{
 
 			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- External hook from Elementor.
 			add_filter("elementor/frontend/builder_content/before_print_css", array("HelperProviderCoreUC_EL", "preventRepeatedListingTemplateCss"));
+
+			//after WPML, which replaces the file at priority 10. Other plugins keep that hook.
+			if(UniteCreatorWpmlIntegrate::isWpmlExists() == true){
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- External hook from Elementor.
+				add_filter("elementor/frontend/builder_content/before_enqueue_css_file", array("HelperProviderCoreUC_EL", "keepListingTemplateCssFile"), 100);
+			}
 		}
 
 		self::$listingTemplateCssGuardDepth++;
@@ -1241,6 +1286,11 @@ class HelperProviderCoreUC_EL{
 
 		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- External hook from Elementor.
 		remove_filter("elementor/frontend/builder_content/before_print_css", array("HelperProviderCoreUC_EL", "preventRepeatedListingTemplateCss"));
+
+		if(UniteCreatorWpmlIntegrate::isWpmlExists() == true){
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- External hook from Elementor.
+			remove_filter("elementor/frontend/builder_content/before_enqueue_css_file", array("HelperProviderCoreUC_EL", "keepListingTemplateCssFile"), 100);
+		}
 	}
 
 	/**

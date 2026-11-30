@@ -2934,25 +2934,91 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 	}
 
 	/**
-	 * get next or previous post
+	 * next or previous post in the same post type, ordered by menu_order
+	 * next is the higher menu_order, previous is the lower one
 	 */
-	public static function getNextPrevPostData($type = "next", $taxonomy = "category"){
+	private static function getAdjacentPostByMenuOrder($isNext){
 
-		if(empty($taxonomy))
-			$taxonomy = "category";
+		$current = get_post();
+
+		if(empty($current) || empty($current->ID))
+			return(null);
+
+		global $wpdb;
+
+		$menuOrder = (int)$current->menu_order;
+		$postID = (int)$current->ID;
+		$postType = $current->post_type;
+		$orderCompare = $isNext ? ">" : "<";
+		$sort = $isNext ? "ASC" : "DESC";
+
+		$sql = $wpdb->prepare(
+			"SELECT ID FROM {$wpdb->posts}
+			WHERE post_type = %s
+			AND post_status = 'publish'
+			AND ID != %d
+			AND (
+				menu_order {$orderCompare} %d
+				OR (menu_order = %d AND ID {$orderCompare} %d)
+			)
+			ORDER BY menu_order {$sort}, ID {$sort}
+			LIMIT 1",
+			$postType,
+			$postID,
+			$menuOrder,
+			$menuOrder,
+			$postID
+		);
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Adjacent lookup by the menu_order column. The comparison and sort direction are fixed strings, the values are placeholders.
+		$nextID = $wpdb->get_var($sql);
+
+		if(empty($nextID))
+			return(null);
+
+		return(get_post((int)$nextID));
+	}
+
+	/**
+	 * get next or previous post
+	 * orderBy: date (publish date) or menu_order
+	 * the second argument used to be a taxonomy name
+	 */
+	public static function getNextPrevPostData($type = "next", $orderBy = "date", $taxonomy = "category"){
 
 		if(empty($type))
 			$type = "next";
 
-		$previous = !($type == "next");
+		if(empty($orderBy))
+			$orderBy = "date";
 
-		if($previous && is_attachment()){
-			$post = get_post(get_post()->post_parent);
+		if($orderBy != "date" && $orderBy != "menu_order"){
+			$taxonomy = $orderBy;
+			$orderBy = "date";
+		}
+
+		if(empty($taxonomy))
+			$taxonomy = "category";
+
+		$isNext = ($type == "next");
+
+		if($orderBy == "menu_order"){
+
+			$post = self::getAdjacentPostByMenuOrder($isNext);
+
 		}else{
-			$in_same_term = false;
-			$excluded_terms = '';
 
-			$post = get_adjacent_post($in_same_term, $excluded_terms, $previous, $taxonomy);
+			$previous = !$isNext;
+
+			if($previous && is_attachment()){
+				$post = get_post(get_post()->post_parent);
+			}else{
+				$in_same_term = false;
+				$excluded_terms = '';
+
+				$post = get_adjacent_post($in_same_term, $excluded_terms, $previous, $taxonomy);
+			}
+
 		}
 
 		if(empty($post))

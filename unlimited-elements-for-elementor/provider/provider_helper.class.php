@@ -813,6 +813,10 @@ class HelperProviderUC{
 		if($showDebugData == true && is_array($arrData) && !empty($dataMainKey)){
 			dmp("get the array data from the key: {$dataMainKey}");
 		}
+
+		// Templates print these strings. Use the same cleaner as the RSS feed.
+		$objRss = new UniteCreatorRSS();
+		$arrData = $objRss->sanitizeRssData($arrData);
 		
 		return($arrData);
 	}

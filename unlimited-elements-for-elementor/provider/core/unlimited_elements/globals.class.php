@@ -25,7 +25,7 @@ class GlobalsUnlimitedElements{
 	public static $showAdminNotices = true;		//show the banner
 	public static $debugAdminNotices = false;
 	
-	public static $blackFridayMode = false;
+	public static $blackFridayMode = true;
 	
 	public static $enableApiIntegrations = true;
 
@@ -50,7 +50,7 @@ class GlobalsUnlimitedElements{
 	
 	public static $enableSerpAPI = true;	//enable the serp api output
 	
-	//public static $insideNotificationText = "<b>Black Friday Deal</b>! <br> Limited Time Offer for <b>Pro Version</b> <br> Best Deal Of The Year! <br> <a style='text-decoration:underline;' href='https://unlimited-elements.com/pricing/' target='_blank'>Get 50% Off Now</a> ";
+	public static $insideNotificationTextBF = "<b>Black Friday Deal</b>! <br> Limited Time Offer for <b>Pro Version</b> <br> Best Deal Of The Year! <br> <a style='text-decoration:underline;' href='https://unlimited-elements.com/pricing/' target='_blank'>Get 50% Off Now</a> ";
 	
 	public static $insideNotificationText = "Unlock Access To All Pro Widgets and Features.  <a href='https://unlimited-elements.com/pricing/' target='_blank'>Upgrade Now</a> ";
 	public static $insideNotificationUrl = "https://unlimited-elements.com/pricing/";
@@ -126,6 +126,9 @@ class GlobalsUnlimitedElements{
 	public static function initGlobals(){
 		
 		self::$pluginTitleCurrent = self::PLUGIN_TITLE;
+
+		if(self::$blackFridayMode == true)
+			self::$insideNotificationText = self::$insideNotificationTextBF;
 		
 		self::$urlTemplatesList = admin_url("edit.php?post_type=elementor_library&tabs_group=library");
 

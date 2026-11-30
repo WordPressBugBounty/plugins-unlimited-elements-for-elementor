@@ -370,6 +370,10 @@ class UniteCreatorParamsProcessorWork{
 			switch($styleName){
 				case "font-family":
 
+					$styleValue = UniteFunctionsUC::sanitizeCssFontFamilyValue($styleValue);
+					if($styleValue === "")
+						break;
+
 					if(strpos($styleValue, " ") !== false && strpos($styleValue, ",") === false)
 						$arrStyle[$styleName] = "'$styleValue'";
 					else
@@ -400,16 +404,26 @@ class UniteCreatorParamsProcessorWork{
 				case "text-decoration":
 				case "color":
 				case "font-style":
+					$styleValue = UniteFunctionsUC::sanitizeCssPropertyValue($styleValue);
+					if($styleValue === "")
+						break;
+
 					$arrStyle[$styleName] = $styleValue;
 				break;
 				case "font-size":
-					$arrStyle[$styleName] = UniteFunctionsUC::normalizeSize($styleValue);
+					$styleValue = UniteFunctionsUC::sanitizeCssSizeValue($styleValue);
+					if($styleValue === "")
+						break;
+
+					$arrStyle[$styleName] = $styleValue;
 				break;
 				case "font-size-mobile":
 				case "mobile-size":
 				case "font-size-tablet":
 
-					$styleValue = UniteFunctionsUC::normalizeSize($styleValue);
+					$styleValue = UniteFunctionsUC::sanitizeCssSizeValue($styleValue);
+					if($styleValue === "")
+						break;
 
 					$isTablet = false;
 					if($styleName == "font-size-tablet")
@@ -417,6 +431,7 @@ class UniteCreatorParamsProcessorWork{
 
 					$cssMobileSize = "{$mobileSizeClass}{font-size:{$styleValue} !important;}";
 					$cssMobileSize = HelperHtmlUC::wrapCssMobile($cssMobileSize, $isTablet);
+					$cssMobileSize = UniteFunctionsUC::sanitizeCssForStyleTag($cssMobileSize);
 
 					if($isReturnCss == false)
 						$this->addon->addToCSS($cssMobileSize);
@@ -424,13 +439,19 @@ class UniteCreatorParamsProcessorWork{
 				break;
 
 				case "custom":
-					$addStyles = $styleValue;
+					$addStyles = UniteFunctionsUC::sanitizeCustomCssDeclarations($styleValue);
 				break;
 				case "template":
-					$fontTemplate = $styleValue;
+					$fontTemplate = UniteFunctionsUC::sanitizeCssClassName($styleValue);
+					if($fontTemplate === "" || $fontTemplate !== $styleValue)
+						$fontTemplate = null;
 				break;
 				case "style-selector":
-					$spanClass = $styleValue;
+					$spanClassSanitized = UniteFunctionsUC::sanitizeCssClassName($styleValue);
+					if($spanClassSanitized === "" || $spanClassSanitized !== $styleValue)
+						break;
+
+					$spanClass = $spanClassSanitized;
 					$mobileSizeClass = ".".$spanClass;
 				break;
 
@@ -450,7 +471,7 @@ class UniteCreatorParamsProcessorWork{
 			if(!empty($cssMobileSize))
 				$css .= "\n".$cssMobileSize;
 
-			return($css);
+			return(UniteFunctionsUC::sanitizeCssForStyleTag($css));
 		}
 
 
@@ -470,7 +491,7 @@ class UniteCreatorParamsProcessorWork{
 		if($this->processType == self::PROCESS_TYPE_OUTPUT_BACK){
 
 			$arrClasses[] = "uc-font-editable-field";
-			$htmlAdd .= " data-uc_font_field=\"{$fontsKey}\" ";
+			$htmlAdd .= " data-uc_font_field=\"" . esc_attr($fontsKey) . "\" ";
 			$htmlAdd .= " contenteditable";
 
 			//UniteFunctionsUC::showTrace();exit();
@@ -478,7 +499,7 @@ class UniteCreatorParamsProcessorWork{
 
 		if(!empty($arrClasses)){
 			$strClasses = implode(" ", $arrClasses);
-			$htmlAdd .= " class=\"{$strClasses}\"";
+			$htmlAdd .= " class=\"" . esc_attr($strClasses) . "\"";
 		}
 
 		$value = "<span {$htmlAdd} {$style}>$value</span>";

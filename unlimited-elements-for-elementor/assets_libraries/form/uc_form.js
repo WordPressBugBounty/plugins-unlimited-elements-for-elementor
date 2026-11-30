@@ -1,6 +1,6 @@
 "use strict";
 
-//version: 1.22
+//version: 1.23
 
 function UnlimitedElementsForm(){
   
@@ -13,7 +13,7 @@ function UnlimitedElementsForm(){
   var g_objCalcInputs;
   
   //helpers
-  var g_allowedSymbols, g_parents = [], inputCache = {};
+  var g_allowedSymbols, g_allowedMath, g_parents = [], inputCache = {};
   
   /**
   * trace
@@ -186,20 +186,265 @@ function UnlimitedElementsForm(){
     return(expr);    
   }
   
-  /*
-  * validate the expression
+  /**
+  * evaluate a math expression without running it as javascript
   */
-  function validateExpression(expr){      
-    //allow Math.something (math js operation), numbers, float numbers, math operators, dots, comas    
-    var matches = expr.match(g_allowedSymbols);    
-    var result = "";
+  function evaluateSafeExpression(expr){
+    var pos = 0;
+    var length = expr.length;
     
-    if (matches) 
-      result = matches.join('');    
+    function fail(){
+      throw new Error("Invalid operation");
+    }
     
-    expr = result;
+    function parseExpression(){
+      var value = parseTerm();
+      
+      while(pos < length){
+        var operator = expr.charAt(pos);
+        
+        if(operator != "+" && operator != "-")
+          break;
+        
+        pos++;
+        
+        var right = parseTerm();
+        
+        if(operator == "+")
+          value = value + right;
+        else
+          value = value - right;
+      }
+      
+      return(value);
+    }
     
-    return(expr);    
+    function parseTerm(){
+      var value = parseFactor();
+      
+      while(pos < length){
+        var operator = expr.charAt(pos);
+        
+        if(operator != "*" && operator != "/")
+          break;
+        
+        pos++;
+        
+        var right = parseFactor();
+        
+        if(operator == "*")
+          value = value * right;
+        else
+          value = value / right;
+      }
+      
+      return(value);
+    }
+    
+    function parseFactor(){
+      var character = expr.charAt(pos);
+      
+      if(character == "+"){
+        pos++;
+        
+        return(parseFactor());
+      }
+      
+      if(character == "-"){
+        pos++;
+        
+        return(-parseFactor());
+      }
+      
+      if(character == "("){
+        pos++;
+        
+        var value = parseExpression();
+        
+        if(expr.charAt(pos) != ")")
+          fail();
+        
+        pos++;
+        
+        return(value);
+      }
+      
+      if(expr.substr(pos, 5) == "Math.")
+        return(parseMathValue());
+      
+      return(parseNumber());
+    }
+    
+    function parseMathValue(){
+      pos += 5;
+      
+      var nameStart = pos;
+      
+      while(pos < length && /[a-zA-Z0-9_]/.test(expr.charAt(pos)) == true)
+        pos++;
+      
+      var name = expr.substring(nameStart, pos);
+      var mathValue = g_allowedMath[name];
+      
+      if(mathValue == undefined)
+        fail();
+      
+      if(typeof mathValue == "number")
+        return(mathValue);
+      
+      if(expr.charAt(pos) != "(")
+        fail();
+      
+      pos++;
+      
+      var args = [];
+      
+      if(expr.charAt(pos) != ")"){
+        
+        while(true){
+          args.push(parseExpression());
+          
+          if(expr.charAt(pos) == ","){
+            pos++;
+            continue;
+          }
+          
+          break;
+        }
+        
+      }
+      
+      if(expr.charAt(pos) != ")")
+        fail();
+      
+      pos++;
+      
+      var value = mathValue.apply(Math, args);
+      
+      if(typeof value != "number")
+        fail();
+      
+      return(value);
+    }
+    
+    function parseNumber(){
+      var start = pos;
+      
+      if(expr.charAt(pos) == "."){
+        pos++;
+        
+        if(/[0-9]/.test(expr.charAt(pos)) == false)
+          fail();
+      }
+      
+      while(pos < length && /[0-9]/.test(expr.charAt(pos)) == true)
+        pos++;
+      
+      if(expr.charAt(pos) == "." && pos > start){
+        pos++;
+        
+        while(pos < length && /[0-9]/.test(expr.charAt(pos)) == true)
+          pos++;
+      }
+      
+      if(expr.charAt(pos) == "e" || expr.charAt(pos) == "E"){
+        var exponentPos = pos;
+        
+        pos++;
+        
+        if(expr.charAt(pos) == "+" || expr.charAt(pos) == "-")
+          pos++;
+        
+        var exponentStart = pos;
+        
+        while(pos < length && /[0-9]/.test(expr.charAt(pos)) == true)
+          pos++;
+        
+        if(pos == exponentStart)
+          pos = exponentPos;
+      }
+      
+      if(pos == start)
+        fail();
+      
+      return(Number(expr.substring(start, pos)));
+    }
+    
+    if(typeof expr != "string" || expr.length == 0)
+      fail();
+    
+    var value = parseExpression();
+    
+    if(pos != length || typeof value != "number" || isNaN(value) == true)
+      fail();
+    
+    return(value);
+  }
+  
+  /**
+  * combine true and false with && and || without running them as javascript
+  */
+  function evaluateVisibilityCondition(expr){
+    var pos = 0;
+    var length = expr.length;
+    
+    function fail(){
+      throw new Error("Invalid condition");
+    }
+    
+    function parseOr(){
+      var value = parseAnd();
+      
+      while(expr.substr(pos, 2) == "||"){
+        pos += 2;
+        
+        var right = parseAnd();
+        
+        value = value || right;
+      }
+      
+      return(value);
+    }
+    
+    function parseAnd(){
+      var value = parseBoolean();
+      
+      while(expr.substr(pos, 2) == "&&"){
+        pos += 2;
+        
+        var right = parseBoolean();
+        
+        value = value && right;
+      }
+      
+      return(value);
+    }
+    
+    function parseBoolean(){
+      if(expr.substr(pos, 4) == "true"){
+        pos += 4;
+        
+        return(true);
+      }
+      
+      if(expr.substr(pos, 5) == "false"){
+        pos += 5;
+        
+        return(false);
+      }
+      
+      fail();
+    }
+    
+    if(typeof expr != "string" || length == 0)
+      fail();
+    
+    var value = parseOr();
+    
+    if(pos != length || typeof value != "boolean")
+      fail();
+    
+    return(value);
   }
   
   /**
@@ -224,33 +469,32 @@ function UnlimitedElementsForm(){
     }    
     
     var dataDateMode = objCalcInput.data("date-mode");
-    
-    if(dataDateMode == true){      
-      result = new Date(eval(expr));
-      
-      return(result);
-    }
-    
-    //validate espression
-    expr = validateExpression(expr);
-    
     var errorText = `Unlimited Elements Form Error: wrong math operation: ${expr}`;
     var consoleErrorText = `Invalid operation: ${expr}`;
     
     //catch math operation error
-    try{      
-      result = eval(expr);
+    try{
+      result = evaluateSafeExpression(expr);
       
       //hide error message after successful calculation
-      objError.hide();      
+      objError.hide();
     }
     
-    catch{            
-      showCustomError(objError, errorText, consoleErrorText);      
+    catch{
+      showCustomError(objError, errorText, consoleErrorText);
     }
     
-    if(isNaN(result) == true){      
-      showCustomError(objError, errorText, consoleErrorText);      
+    if(dataDateMode == true){
+      result = new Date(result);
+      
+      if(isNaN(result.getTime()) == true)
+        showCustomError(objError, errorText, consoleErrorText);
+      
+      return(result);
+    }
+    
+    if(isNaN(result) == true){
+      showCustomError(objError, errorText, consoleErrorText);
     }
     
     return result;    
@@ -869,8 +1113,15 @@ function UnlimitedElementsForm(){
     }
     
     var isInEditor = objField.data("editor");
+    var isVisible;
     
-    if(eval(totalVisibilityCondition) == true){
+    try{
+      isVisible = evaluateVisibilityCondition(String(totalVisibilityCondition));
+    }catch(e){
+      isVisible = null;
+    }
+    
+    if(isVisible == true){
       
       showField(objFieldWidget, classHidden, elementorHiddenClass);
       
@@ -879,7 +1130,7 @@ function UnlimitedElementsForm(){
       }      
     }
     
-    if(eval(totalVisibilityCondition) == false){            
+    if(isVisible == false){            
       hideField(objFieldWidget, classHidden, elementorHiddenClass);
       
       if(isInEditor == "yes"){        
@@ -973,6 +1224,53 @@ function UnlimitedElementsForm(){
     
     //helpers
     g_allowedSymbols = /Math\.[a-zA-Z]+|\d+(?:\.\d+)?|[-+*/().,]+/g;
+    
+    //pure Math helpers a formula is allowed to call
+    g_allowedMath = {
+      "abs": Math.abs,
+      "acos": Math.acos,
+      "acosh": Math.acosh,
+      "asin": Math.asin,
+      "asinh": Math.asinh,
+      "atan": Math.atan,
+      "atan2": Math.atan2,
+      "atanh": Math.atanh,
+      "cbrt": Math.cbrt,
+      "ceil": Math.ceil,
+      "clz32": Math.clz32,
+      "cos": Math.cos,
+      "cosh": Math.cosh,
+      "E": Math.E,
+      "exp": Math.exp,
+      "expm1": Math.expm1,
+      "floor": Math.floor,
+      "fround": Math.fround,
+      "hypot": Math.hypot,
+      "imul": Math.imul,
+      "LN10": Math.LN10,
+      "LN2": Math.LN2,
+      "log": Math.log,
+      "log10": Math.log10,
+      "log1p": Math.log1p,
+      "log2": Math.log2,
+      "LOG10E": Math.LOG10E,
+      "LOG2E": Math.LOG2E,
+      "max": Math.max,
+      "min": Math.min,
+      "PI": Math.PI,
+      "pow": Math.pow,
+      "random": Math.random,
+      "round": Math.round,
+      "sign": Math.sign,
+      "sin": Math.sin,
+      "sinh": Math.sinh,
+      "sqrt": Math.sqrt,
+      "SQRT1_2": Math.SQRT1_2,
+      "SQRT2": Math.SQRT2,
+      "tan": Math.tan,
+      "tanh": Math.tanh,
+      "trunc": Math.trunc
+    };
     
   }  
   initVars();  

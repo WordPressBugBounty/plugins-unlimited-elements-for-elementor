@@ -1189,6 +1189,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 			"line" => true,
 			"polyline" => true,
 			"polygon" => true,
+			"image" => true,
 			"defs" => true,
 			"symbol" => true,
 			"use" => true,
@@ -1214,14 +1215,30 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 		if($node->hasAttributes()){
 			$removeAttrs = array();
+			$styleValue = null;
+			$hasStyle = false;
 
 			foreach($node->attributes as $attr){
+
+				if(strtolower($attr->nodeName) === "style"){
+					$hasStyle = true;
+					$styleValue = self::sanitizeSvgStyle($attr->nodeValue);
+
+					if($styleValue === null)
+						$removeAttrs[] = $attr->nodeName;
+
+					continue;
+				}
+
 				if(self::svgAttributeIsUnsafe($tagName, $attr->nodeName, $attr->nodeValue))
 					$removeAttrs[] = $attr->nodeName;
 			}
 
 			foreach($removeAttrs as $attrName)
 				$node->removeAttribute($attrName);
+
+			if($hasStyle == true && $styleValue !== null)
+				$node->setAttribute("style", $styleValue);
 		}
 
 		$children = array();
@@ -1244,7 +1261,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 	}
 
 	/**
-	 * event handlers, style, and external hrefs are unsafe on an inlined icon
+	 * event handlers and external hrefs are unsafe on an inlined icon
+	 * a style attribute is cleaned separately, and an image may keep a png, jpeg, or webp data uri
 	 */
 	private static function svgAttributeIsUnsafe($tagName, $attrName, $value){
 
@@ -1253,19 +1271,19 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 		if(strpos($attrName, "on") === 0)
 			return(true);
 
-		if($attrName === "style")
-			return(true);
-
 		if(is_string($value) == false)
 			return(true);
+
+		$isHref = ($attrName === "href" || substr($attrName, -5) === ":href");
+
+		if($isHref == true && $tagName === "image")
+			return(self::svgRasterDataUriIsUnsafe($value));
 
 		if(preg_match('/javascript\s*:|vbscript\s*:|data\s*:|expression\s*\(/i', $value))
 			return(true);
 
 		if(preg_match('/url\s*\(\s*(?!#)/i', $value))
 			return(true);
-
-		$isHref = ($attrName === "href" || substr($attrName, -5) === ":href");
 
 		if($isHref == false)
 			return(false);
@@ -1279,6 +1297,132 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 			return(true);
 
 		return(false);
+	}
+
+	/**
+	 * keep the declarations in a style attribute, and drop a script or an external address
+	 */
+	private static function sanitizeSvgStyle($value){
+
+		if(is_string($value) == false)
+			return(null);
+
+		$value = preg_replace('#/\*.*?\*/#s', '', $value);
+
+		if($value === null)
+			return(null);
+
+		$kept = array();
+
+		foreach(explode(";", $value) as $decl){
+
+			$parts = explode(":", $decl, 2);
+
+			if(count($parts) !== 2)
+				continue;
+
+			$prop = strtolower(trim($parts[0]));
+			$propValue = trim(preg_replace('/!important\s*$/i', '', $parts[1]));
+
+			if($prop === "" || $propValue === "")
+				continue;
+
+			if(preg_match('/^[a-z-]+$/', $prop) != 1)
+				continue;
+
+			if($prop === "behavior" || $prop === "-moz-binding")
+				continue;
+
+			if(self::svgStyleValueIsUnsafe($propValue))
+				continue;
+
+			$kept[$prop] = $propValue;
+		}
+
+		if(empty($kept))
+			return(null);
+
+		$out = array();
+
+		foreach($kept as $prop => $propValue)
+			$out[] = $prop.":".$propValue;
+
+		return(implode(";", $out));
+	}
+
+	/**
+	 * the same address checks as any other svg attribute, plus a css escape
+	 */
+	private static function svgStyleValueIsUnsafe($value){
+
+		if(is_string($value) == false || $value === "")
+			return(true);
+
+		if(strpos($value, "\\") !== false || strpos($value, "<") !== false || strpos($value, ">") !== false)
+			return(true);
+
+		if(preg_match('/javascript\s*:|vbscript\s*:|data\s*:|expression\s*\(/i', $value))
+			return(true);
+
+		if(preg_match('/url\s*\((?!\s*[\'"]?#)/i', $value))
+			return(true);
+
+		return(false);
+	}
+
+	/**
+	 * keep an embedded raster image, and reject every other href on image
+	 * the decoded bytes have to match the declared type, so a script or another svg cannot ride along
+	 */
+	private static function svgRasterDataUriIsUnsafe($value){
+
+		$value = trim($value);
+
+		if(preg_match('#^data:image/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=\r\n\t ]+)$#i', $value, $matches) != 1)
+			return(true);
+
+		$mime = strtolower($matches[1]);
+		$payload = preg_replace('/\s+/', '', $matches[2]);
+
+		if($payload === null || $payload === "")
+			return(true);
+
+		$take = strlen($payload);
+
+		if($take > 32)
+			$take = 32;
+
+		$take = $take - ($take % 4);
+
+		if($take < 16)
+			return(true);
+
+		$bytes = base64_decode(substr($payload, 0, $take), true);
+
+		if($bytes === false)
+			return(true);
+
+		if($mime === "png")
+			return(substr($bytes, 0, 8) !== "\x89PNG\r\n\x1a\n");
+
+		if($mime === "jpeg" || $mime === "jpg")
+			return(substr($bytes, 0, 3) !== "\xFF\xD8\xFF");
+
+		if($mime === "webp"){
+
+			if(strlen($bytes) < 12)
+				return(true);
+
+			if(substr($bytes, 0, 4) !== "RIFF")
+				return(true);
+
+			if(substr($bytes, 8, 4) !== "WEBP")
+				return(true);
+
+			return(false);
+		}
+
+		return(true);
 	}
 
  	public static function a________VIEW_TEMPLATE_____(){}
@@ -2154,6 +2298,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 		$css = UniteCreatorOutput::$bufferBodyCss;
 		if(!empty($css)){
+			$css = UniteFunctionsUC::sanitizeCssForStyleTag($css);
 			echo "\n<style type='text/css'> \n";
 			echo "\n/* Unlimited Elements Css */ \n\n";
 			uelm_echo($css . "\n");

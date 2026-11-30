@@ -6,7 +6,7 @@ Requires at least: 5.7
 Tested up to: 7.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
-Stable tag: 2.0.28
+Stable tag: 2.0.30
 
 Elementor all-in-one addons pack with the best widgets for Elementor, offering 100+ free widgets, templates, and tools to create stunning websites!
 
@@ -941,6 +941,17 @@ The choice depends on your design preferences. If you want complete control, go 
 
 == Changelog ==
 
+
+=  2.0.30 - 2026-11-30 =
+
+* Fix: fixed some small secutity issue
+
+=  2.0.29 - 2026-11-15 =
+
+* Fix: an inline SVG icon keeps a style attribute. Each declaration is checked the same way as any other attribute, and a script, an external address, or a css escape is removed. A style element is still removed
+* Fix: an inline SVG icon keeps an embedded PNG, JPEG, or WebP. Only a data:image address of that type is kept, and the bytes have to match, so a script or another SVG is still removed
+* Fix: carousels and listing grids keep the loop template stylesheet when WPML replaces the Elementor CSS file with the current document. The template file loads once, on the original page and on translations
+* Fix: fixed some security issues from patchstack
 
 =  2.0.28 - 2026-11-03 =
 
