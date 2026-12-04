@@ -2690,7 +2690,7 @@ class UniteCreatorAddonWork extends UniteElementsBaseUC{
 			$output->init($objSettingsItems);
 
 			ob_start();
-			$output->draw("settings_item_repeater", false);
+			$output->draw("settings_item_repeater_" . $name, false);
 			$html = ob_get_clean();
             $html = UniteFunctionsUC::minifyHTML($html);
             $templates[$name] = $html;

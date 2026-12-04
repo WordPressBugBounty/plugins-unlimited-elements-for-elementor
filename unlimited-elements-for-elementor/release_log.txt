@@ -1,5 +1,16 @@
 
 
+
+version 2.0.31:
+
+* Feature: added author_url field in google reviews serp
+* Fix: fixed the query post type mishmash after the 2.0.30 security fix
+
+
+version 2.0.30:
+
+* Fix: fixed some small secutity issue
+
 version 2.0.29:
 
 * Fix: an inline SVG icon keeps a style attribute. Each declaration is checked the same way as any other attribute, and a script, an external address, or a css escape is removed. A style element is still removed

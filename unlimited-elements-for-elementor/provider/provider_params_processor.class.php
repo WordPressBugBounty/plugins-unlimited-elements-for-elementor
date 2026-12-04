@@ -1619,121 +1619,6 @@ class UniteCreatorParamsProcessor extends UniteCreatorParamsProcessorWork{
 
 
 	/**
-	 * split a requested post type value into a list. "any" follows WP_Query and means types that are not excluded from search.
-	 */
-	private function normalizeRequestedPostTypes($postType){
-
-		if(is_string($postType)){
-
-			$postType = trim($postType);
-
-			if($postType === "")
-				return(array());
-
-			if(strpos($postType, ",") !== false)
-				$postType = array_map("trim", explode(",", $postType));
-			else
-				$postType = array($postType);
-		}
-
-		if(is_array($postType) == false)
-			return(array());
-
-		$types = array();
-
-		foreach($postType as $type){
-
-			if(is_string($type) == false)
-				continue;
-
-			$type = trim($type);
-
-			if($type === "")
-				continue;
-
-			if($type === "any"){
-				$types = array_merge($types, array_values(get_post_types(array("exclude_from_search" => false), "names")));
-				continue;
-			}
-
-			$types[] = $type;
-		}
-
-		return($types);
-	}
-
-
-	/**
-	 * a viewable type is allowed. a private type is allowed only when the user has that type's own edit_posts capability, or a type-specific read capability.
-	 * cap->read on a normal type is the shared "read" capability, which every logged-in user has, so it does not authorize a private type.
-	 */
-	private function isPostTypeAllowedForCurrentUser($type){
-
-		$type = sanitize_key($type);
-
-		if($type === "" || post_type_exists($type) == false)
-			return(false);
-
-		$objType = get_post_type_object($type);
-
-		if(empty($objType))
-			return(false);
-
-		if(is_post_type_viewable($objType) == true)
-			return(true);
-
-		if(empty($objType->cap))
-			return(false);
-
-		$editPosts = "";
-
-		if(isset($objType->cap->edit_posts))
-			$editPosts = $objType->cap->edit_posts;
-
-		if($editPosts !== "" && current_user_can($editPosts) == true)
-			return(true);
-
-		$readCap = "";
-
-		if(isset($objType->cap->read))
-			$readCap = $objType->cap->read;
-
-		if($readCap !== "" && $readCap !== "read" && current_user_can($readCap) == true)
-			return(true);
-
-		return(false);
-	}
-
-
-	/**
-	 * drop post types the current user may not query. an empty result falls back to post.
-	 */
-	private function filterQueryPostTypesForCurrentUser($postType){
-
-		$types = $this->normalizeRequestedPostTypes($postType);
-		$allowed = array();
-
-		foreach($types as $type){
-
-			if($this->isPostTypeAllowedForCurrentUser($type) == false)
-				continue;
-
-			$allowed[] = $type;
-		}
-
-		$allowed = array_values(array_unique($allowed));
-
-		if(empty($allowed))
-			return("post");
-
-		if(count($allowed) == 1)
-			return($allowed[0]);
-
-		return($allowed);
-	}
-
-
-	/**
 	 * get post list data custom from filters
 	 */
 	private function getPostListData_custom($value, $name, $processType, $param, $data, $nameListing = null){
@@ -2183,9 +2068,6 @@ class UniteCreatorParamsProcessor extends UniteCreatorParamsProcessorWork{
 		
 		//add debug for further use
 		HelperUC::addDebug("Post Filters", $filters);
-
-		$postType = $this->filterQueryPostTypesForCurrentUser(UniteFunctionsUC::getVal($filters, "posttype", "post"));
-		$filters["posttype"] = $postType;
 
 		//run custom query if available
 		$args = UniteFunctionsWPUC::getPostsArgs($filters);
@@ -2934,8 +2816,7 @@ class UniteCreatorParamsProcessor extends UniteCreatorParamsProcessorWork{
 		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy hook name kept for existing callbacks.
 		$args = apply_filters("ue_modify_posts_query_args", $args, $value, $name);
 
-		$args["post_type"] = $this->filterQueryPostTypesForCurrentUser(UniteFunctionsUC::getVal($args, "post_type", "post"));
-		$args["post_status"] = $this->limitPostStatusesForCurrentUser(UniteFunctionsUC::getVal($args, "post_status", "publish"), $args["post_type"]);
+		$args["post_status"] = $this->limitPostStatusesForCurrentUser(UniteFunctionsUC::getVal($args, "post_status", "publish"), UniteFunctionsUC::getVal($args, "post_type", "post"));
 
 		//set debug errors
 		if($showDebugQuery == true && $debugType == "show_query"){
@@ -3315,9 +3196,6 @@ class UniteCreatorParamsProcessor extends UniteCreatorParamsProcessorWork{
 		$maxItems = UniteFunctionsUC::getVal($value, $name."_maxitems_current");
 
 		$postType = UniteFunctionsUC::getVal($value, $name."_posttype_current");
-
-		if(!empty($postType))
-			$postType = $this->filterQueryPostTypesForCurrentUser($postType);
 
 		//enable filters
 		$nameForFilter = $name;
@@ -4845,10 +4723,17 @@ class UniteCreatorParamsProcessor extends UniteCreatorParamsProcessorWork{
 
 		$isForGallery = ($useFor == "gallery");
 
-		$source = UniteFunctionsUC::getVal($value, $name."_source", "posts");
+		if(is_array($value) == false)
+			$value = array();
 
-		if(empty($source) && $isForGallery == true)
-			$source = "gallery";
+		$defaultSource = "posts";
+		if($isForGallery == true)
+			$defaultSource = "gallery";
+
+		$source = UniteFunctionsUC::getVal($value, $name."_source", $defaultSource);
+
+		if(empty($source))
+			$source = $defaultSource;
 		
 		
 		$templateID = UniteFunctionsUC::getVal($value, $name."_template_templateid");
@@ -4893,8 +4778,21 @@ class UniteCreatorParamsProcessor extends UniteCreatorParamsProcessorWork{
 			break;
 			case "gallery":
 
-				$arrGalleryItems = UniteFunctionsUC::getVal($value, $name."_gallery");
-				
+				$galleryKey = $name."_gallery";
+
+				// missing key means a new block: show the built-in demo images.
+				// an explicit empty array means the user cleared the gallery.
+				if(is_array($value) && array_key_exists($galleryKey, $value))
+					$arrGalleryItems = $value[$galleryKey];
+				else
+					$arrGalleryItems = HelperProviderUC::getArrDynamicGalleryDefaults();
+
+				if(is_string($arrGalleryItems))
+					$arrGalleryItems = json_decode($arrGalleryItems, true);
+
+				if(is_array($arrGalleryItems) == false)
+					$arrGalleryItems = array();
+
 				$data[$name."_items"] = $arrGalleryItems;
 
 			break;
@@ -4905,9 +4803,22 @@ class UniteCreatorParamsProcessor extends UniteCreatorParamsProcessorWork{
 			break;
 			case "image_video_repeater":
 
-				$data[$name."_items"] = UniteFunctionsUC::getVal($value, $name."_items");
+				$itemsKey = $name."_items";
 
-				//do nothing, convert later
+				// missing key: use the same starter items the Elementor repeater shows.
+				// an explicit empty array means the user removed every item.
+				if(is_array($value) && array_key_exists($itemsKey, $value))
+					$arrItems = $value[$itemsKey];
+				else
+					$arrItems = HelperProviderUC::getGalleryImageVideoRepeaterDefaults();
+
+				if(is_string($arrItems))
+					$arrItems = json_decode($arrItems, true);
+
+				if(is_array($arrItems) == false)
+					$arrItems = HelperProviderUC::getGalleryImageVideoRepeaterDefaults();
+
+				$data[$name."_items"] = $arrItems;
 
 			break;
 			case "current_product_variations":

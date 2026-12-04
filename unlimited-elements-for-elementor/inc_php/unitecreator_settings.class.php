@@ -31,6 +31,7 @@ class UniteCreatorSettingsWork extends UniteSettingsAdvancedUC{
 	private $currentTabs;
 	private static $addEditWidgetHTML = null;
     private $currentCategoryID;
+	protected $isGutenbergPanel = false;
 	
 	
 
@@ -1801,6 +1802,8 @@ class UniteCreatorSettingsWork extends UniteSettingsAdvancedUC{
 	 */
 	public function initByCreatorParams($arrParams, $arrCats = array()){
 
+		$this->isGutenbergPanel = true;
+
 		if(empty($arrCats) === true){
 			foreach($arrParams as $param){
 				$this->addByCreatorParam($param);
@@ -2066,6 +2069,92 @@ class UniteCreatorSettingsWork extends UniteSettingsAdvancedUC{
 
 			$this->addByCreatorParam($postParam);
 		}
+
+		if($isForGallery === true)
+			$this->addGalleryImageVideoRepeaterSection($listingParam, $textPrefix);
+	}
+
+	/**
+	 * image and video items repeater, shown when Gallery Items Source is "Image And Video"
+	 * fields match the Elementor repeater; this settings object is the Gutenberg / test-addon panel only
+	 */
+	private function addGalleryImageVideoRepeaterSection($listingParam, $textPrefix){
+
+		$name = UniteFunctionsUC::getVal($listingParam, "name");
+		$isEnableVideo = UniteFunctionsUC::getVal($listingParam, "gallery_enable_video");
+		$isEnableVideo = UniteFunctionsUC::strToBool($isEnableVideo);
+
+		$label = $textPrefix . __("Items", "unlimited-elements-for-elementor");
+
+		$this->addSap($label, "uc_section_listing_image_video");
+		$this->addControl($name . "_source", "uc_section_listing_image_video", "show", "image_video_repeater", true);
+
+		$objItems = new UniteCreatorSettings();
+
+		if($isEnableVideo === true){
+
+			$arrTypes = array(
+				"image" => __("Image", "unlimited-elements-for-elementor"),
+				"youtube" => __("Youtube", "unlimited-elements-for-elementor"),
+				"vimeo" => __("Vimeo", "unlimited-elements-for-elementor"),
+				"wistia" => __("Wistia", "unlimited-elements-for-elementor"),
+				"html5" => __("HTML5 Video", "unlimited-elements-for-elementor"),
+				"iframe" => __("Iframe", "unlimited-elements-for-elementor"),
+			);
+
+			$arrTypes = array_flip($arrTypes);
+
+			$objItems->addSelect("item_type", $arrTypes, __("Item Type", "unlimited-elements-for-elementor"), "image");
+
+			$objItems->addTextBox("url_youtube", "qrO4YZeyl0I", __("Youtube Url or ID", "unlimited-elements-for-elementor"), array(
+				"description" => __("For example: https://www.youtube.com/watch?v=qrO4YZeyl0I or qrO4YZeyl0I", "unlimited-elements-for-elementor"),
+				"label_block" => true,
+			));
+			$objItems->addControl("item_type", "url_youtube", "show", "youtube");
+
+			$objItems->addTextBox("vimeo_id", "581014653", __("Vimeo Video ID or Url", "unlimited-elements-for-elementor"), array(
+				"description" => __("For example: 581014653, or https://vimeo.com/581014653", "unlimited-elements-for-elementor"),
+				"label_block" => true,
+			));
+			$objItems->addControl("item_type", "vimeo_id", "show", "vimeo");
+
+			$objItems->addTextBox("wistia_id", "9oedgxuciv", __("Wistia Video ID", "unlimited-elements-for-elementor"), array(
+				"description" => __("For example: 9oedgxuciv", "unlimited-elements-for-elementor"),
+				"label_block" => true,
+			));
+			$objItems->addControl("item_type", "wistia_id", "show", "wistia");
+
+			$objItems->addTextBox("url_html5", "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4", __("MP4 Video Url", "unlimited-elements-for-elementor"), array(
+				"description" => __("Enter url of the mp4 video in current or external site. Example: http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4", "unlimited-elements-for-elementor"),
+				"label_block" => true,
+			));
+			$objItems->addControl("item_type", "url_html5", "show", "html5");
+
+			$objItems->addTextBox("url_iframe", "https://google.com", __("Iframe URL", "unlimited-elements-for-elementor"), array(
+				"description" => __("Enter any url, that the iframe will load", "unlimited-elements-for-elementor"),
+				"label_block" => true,
+			));
+			$objItems->addControl("item_type", "url_iframe", "show", "iframe");
+		}
+
+		$urlImages = GlobalsUC::$urlPluginImages;
+
+		$objItems->addImage("image", array("id" => 0, "url" => $urlImages . "gallery1.jpg"), __("Choose Image", "unlimited-elements-for-elementor"));
+
+		if($isEnableVideo === true){
+			$objItems->addStaticText(__("This image will be used for gallery thumbnail and video placeholder", "unlimited-elements-for-elementor"), "image_heading_text");
+			$objItems->addControl("item_type", "image_heading_text", "hide", "image");
+		}
+
+		$objItems->addTextBox("title", "", __("Item Title", "unlimited-elements-for-elementor"), array("label_block" => true));
+		$objItems->addTextArea("description", "", __("Item Description", "unlimited-elements-for-elementor"));
+		$objItems->addLink("link", "", __("Item Link", "unlimited-elements-for-elementor"));
+
+		$arrDefaults = HelperProviderUC::getGalleryImageVideoRepeaterDefaults();
+
+		$this->addRepeater($name . "_items", $objItems, $arrDefaults, __("Gallery Items", "unlimited-elements-for-elementor"), array(
+			"item_title" => __("Item", "unlimited-elements-for-elementor"),
+		));
 	}
 	
     public function loadXMLFile($filepath, $loadedSettingsType = null){

@@ -3100,6 +3100,15 @@ class UniteCreatorSettings extends UniteCreatorSettingsWork{
 
 		$this->addSelect($name."_source", $arrSource, $textPrefix.__("Source", "unlimited-elements-for-elementor"), $default, $params);
 
+		// Gutenberg puts the image/video repeater in a section under this one.
+		// Elementor builds that repeater itself and does not use this panel.
+		if($isForGallery == true && $this->isGutenbergPanel == true){
+			$noteParams = array();
+			$noteParams["elementor_condition"] = array($name."_source" => "image_video_repeater");
+
+			$this->addStaticText(__('Check "Gallery Items" section below.', "unlimited-elements-for-elementor"), $name."_image_video_note", $noteParams);
+		}
+
 		if($isForGallery == true)
 			$this->addListingPicker_gallery($name,$value,$title,$param);
 

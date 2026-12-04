@@ -19,6 +19,7 @@ class UniteZipUC{
 	private $ctrldir = array();
 	private $isZipArchiveExists = false;
 	private $zip;
+	private $arrAddedZipFiles = array();
 
 	/**
 	 * make zip archive
@@ -30,12 +31,14 @@ class UniteZipUC{
 			UniteFunctionsUC::throwError("The path: '$srcPath' don't exists, can't zip");
 
 		$this->isZipArchiveExists = $this->isZipArchiveExists();
+		$this->arrAddedZipFiles = array();
 
 		if($this->isZipArchiveExists === true){
 			$this->zip = new ZipArchive();
 			$success = $this->zip->open($zipFilepath, ZipArchive::CREATE);
-			if($success === false)
-				UniteFunctionsUC::throwError("Can't create zip file: $zipFilepath");
+			//PHP 8 returns an error code on failure, not false. A failed open still reaches close() and warns "No such file".
+			if($success !== true)
+				$this->throwZipOpenError($zipFilepath, $srcPath, $success);
 		}else{
 			$this->contents = array();
 			$this->ctrldir = array();
@@ -55,7 +58,15 @@ class UniteZipUC{
 			}
 
 		if($this->isZipArchiveExists == true){
-			$this->zip->close();
+			$numFiles = $this->zip->numFiles;
+			$statusBefore = $this->zip->getStatusString();
+
+			if(function_exists("error_clear_last"))
+				error_clear_last();
+
+			$closed = @$this->zip->close();
+			if($closed !== true)
+				$this->throwZipCloseError($zipFilepath, $srcPath, $numFiles, $statusBefore);
 		}else{
 			$this->_createZIPFile($this->contents, $this->ctrldir, $zipFilepath);
 		}
@@ -93,6 +104,135 @@ class UniteZipUC{
 	}
 
 	/**
+	 * readable ZipArchive::open error code
+	 */
+	private function getZipOpenErrorText($code){
+
+		if(is_int($code) == false)
+			return("unexpected ".gettype($code));
+
+		$names = array(
+			ZipArchive::ER_EXISTS => "ER_EXISTS",
+			ZipArchive::ER_INCONS => "ER_INCONS",
+			ZipArchive::ER_INVAL => "ER_INVAL",
+			ZipArchive::ER_MEMORY => "ER_MEMORY",
+			ZipArchive::ER_NOENT => "ER_NOENT no such file",
+			ZipArchive::ER_NOZIP => "ER_NOZIP",
+			ZipArchive::ER_OPEN => "ER_OPEN can't open file",
+			ZipArchive::ER_READ => "ER_READ",
+			ZipArchive::ER_SEEK => "ER_SEEK",
+		);
+
+		if(isset($names[$code]))
+			return($names[$code]." (".$code.")");
+
+		return("code ".$code);
+	}
+
+	/**
+	 * note when the name stored inside the zip is not a relative path
+	 */
+	private function getZipEntryNote($relPath){
+
+		if($relPath === "" || $relPath === null)
+			return("entry name is empty. ");
+
+		$first = substr($relPath, 0, 1);
+		if($first === "/" || $first === "\\")
+			return("entry name is absolute. ");
+
+		if(strpos($relPath, "..") !== false)
+			return("entry name contains .. . ");
+
+		return("");
+	}
+
+	/**
+	 * folder facts included in zip failure messages
+	 */
+	private function getZipFolderFacts($zipFilepath){
+
+		$zipDir = dirname($zipFilepath);
+		$dirExists = is_dir($zipDir) ? "yes" : "no";
+		$dirWritable = is_writable($zipDir) ? "yes" : "no";
+		$realDir = realpath($zipDir);
+		if($realDir === false)
+			$realDir = "none";
+
+		return("zip folder: {$zipDir}. exists: {$dirExists}. writable: {$dirWritable}. realpath: {$realDir}");
+	}
+
+	/**
+	 * open() failed. PHP 8 returns an int here, which the old false check ignored.
+	 */
+	private function throwZipOpenError($zipFilepath, $srcPath, $code){
+
+		$status = "";
+		if(is_object($this->zip))
+			$status = $this->zip->getStatusString();
+
+		$errorText = $this->getZipOpenErrorText($code);
+		$folderFacts = $this->getZipFolderFacts($zipFilepath);
+
+		UniteFunctionsUC::throwError("Can't create zip file: {$zipFilepath}. ZipArchive::open returned {$errorText}. status: {$status}. {$folderFacts}. source: {$srcPath}");
+	}
+
+	/**
+	 * addFile() failed for one source file
+	 */
+	private function throwZipAddFileError($path, $relPath){
+
+		$isFile = is_file($path) ? "yes" : "no";
+		$readable = is_readable($path) ? "yes" : "no";
+		$size = @filesize($path);
+		if($size === false)
+			$size = "unknown";
+
+		$real = realpath($path);
+		if($real === false)
+			$real = "none";
+
+		$status = $this->zip->getStatusString();
+		$entryNote = $this->getZipEntryNote($relPath);
+
+		UniteFunctionsUC::throwError("Can't add file to zip: {$path}. entry: {$relPath}. {$entryNote}is_file: {$isFile}. readable: {$readable}. size: {$size}. realpath: {$real}. zip status: {$status}");
+	}
+
+	/**
+	 * close() failed. libzip opens source files only at this point.
+	 */
+	private function throwZipCloseError($zipFilepath, $srcPath, $numFiles, $statusBefore){
+
+		$warning = "";
+		$lastError = error_get_last();
+		if(is_array($lastError) && empty($lastError["message"]) == false)
+			$warning = $lastError["message"];
+
+		$zipExists = file_exists($zipFilepath) ? "yes" : "no";
+		$folderFacts = $this->getZipFolderFacts($zipFilepath);
+
+		$problems = array();
+		foreach($this->arrAddedZipFiles as $file){
+			$path = $file["path"];
+			if(file_exists($path) == true && is_readable($path) == true)
+				continue;
+
+			$exists = file_exists($path) ? "yes" : "no";
+			$readable = is_readable($path) ? "yes" : "no";
+			$problems[] = $path." exists:".$exists." readable:".$readable." entry:".$file["entry"];
+
+			if(count($problems) >= 5)
+				break;
+		}
+
+		$problemText = "unreadable files: none";
+		if(empty($problems) == false)
+			$problemText = "unreadable files: ".implode(" | ", $problems);
+
+		UniteFunctionsUC::throwError("ZipArchive::close failed for {$zipFilepath}. source: {$srcPath}. files added: {$numFiles}. status before close: {$statusBefore}. warning: {$warning}. zip exists: {$zipExists}. {$folderFacts}. {$problemText}");
+	}
+
+	/**
 	 * add zip file
 	 */
 	private function addItem($basePath, $path){
@@ -103,8 +243,11 @@ class UniteZipUC{
 
 			//add dir to zip
 			if($basePath != $path){
-				if($this->isZipArchiveExists)
-					$this->zip->addEmptyDir($rel_path);
+				if($this->isZipArchiveExists){
+					$addedDir = $this->zip->addEmptyDir($rel_path);
+					if($addedDir !== true)
+						UniteFunctionsUC::throwError("Can't add folder to zip: {$path}. entry: {$rel_path}. ".$this->getZipEntryNote($rel_path)."status: ".$this->zip->getStatusString());
+				}
 			}
 
 			$files = scandir($path);
@@ -122,7 +265,14 @@ class UniteZipUC{
 			if($this->isZipArchiveExists){
 				$path = str_replace("//", "/", $path);
 
-				$this->zip->addFile($path, $rel_path);
+				$added = $this->zip->addFile($path, $rel_path);
+				if($added !== true)
+					$this->throwZipAddFileError($path, $rel_path);
+
+				$this->arrAddedZipFiles[] = array(
+					"path" => $path,
+					"entry" => $rel_path,
+				);
 			}else
 				$this->addFileToCustomZip($path, $rel_path);
 		}

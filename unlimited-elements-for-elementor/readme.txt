@@ -6,7 +6,7 @@ Requires at least: 5.7
 Tested up to: 7.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
-Stable tag: 2.0.30
+Stable tag: 2.0.31
 
 Elementor all-in-one addons pack with the best widgets for Elementor, offering 100+ free widgets, templates, and tools to create stunning websites!
 
@@ -941,6 +941,11 @@ The choice depends on your design preferences. If you want complete control, go 
 
 == Changelog ==
 
+
+=  2.0.31 - 2026-12-03 =
+
+* Feature: added author_url field in google reviews serp
+* Fix: fixed the query post type mishmash after the 2.0.30 security fix
 
 =  2.0.30 - 2026-11-30 =
 

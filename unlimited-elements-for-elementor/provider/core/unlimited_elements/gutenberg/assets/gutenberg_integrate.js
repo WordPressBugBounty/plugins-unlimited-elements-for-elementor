@@ -913,6 +913,95 @@ var uelm_WidgetSettingsCacheFlags = [];
                         target + ' class="' + ea(btnCls) + '">' + eh(String(val)) + '</a>';
                 }
 
+                // --- link (url + open in new window, nofollow, custom attributes) ---
+                if (t === 'link') {
+                    var toLinkObj = function(v) {
+                        if (typeof v === 'string') {
+                            var trimmed = v.trim();
+                            if (trimmed.charAt(0) === '{') {
+                                try {
+                                    var parsed = JSON.parse(trimmed);
+                                    if (parsed && typeof parsed === 'object') v = parsed;
+                                } catch (e) {}
+                            }
+                        }
+                        if (v && typeof v === 'object') {
+                            return Object.assign({
+                                url: '',
+                                is_external: '',
+                                nofollow: '',
+                                custom_attributes: ''
+                            }, v, {
+                                url: v.url != null ? String(v.url) : '',
+                                is_external: v.is_external != null ? String(v.is_external) : '',
+                                nofollow: v.nofollow != null ? String(v.nofollow) : '',
+                                custom_attributes: v.custom_attributes != null ? String(v.custom_attributes) : ''
+                            });
+                        }
+                        return {
+                            url: (typeof v === 'string') ? v : '',
+                            is_external: '',
+                            nofollow: '',
+                            custom_attributes: ''
+                        };
+                    };
+
+                    var linkDef = toLinkObj(s.default_value);
+                    var linkVal = toLinkObj(s.value !== undefined ? s.value : s.default_value);
+                    var sCopyLink = Object.assign({}, s, {default_value: linkDef, value: linkVal});
+                    var i18n_l = (typeof wp !== 'undefined' && wp.i18n && wp.i18n.__) ? wp.i18n.__ : function(v) { return v; };
+                    var inputCls = 'unite-setting-link';
+                    if (s['class']) inputCls += ' ' + s['class'];
+                    var externalId = id + '-external';
+                    var nofollowId = id + '-nofollow';
+                    var attributesId = id + '-attributes';
+                    var gearSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12">' +
+                        '<path d="M11.5 6.9V5.1l-1.668-.185a3.989 3.989 0 0 0-.355-.857l1.049-1.311-1.273-1.273-1.311 1.049a3.989 3.989 0 0 0-.857-.355L6.9.5H5.1l-.185 1.668a3.989 3.989 0 0 0-.857.355L2.747 1.474 1.474 2.747l1.049 1.311a3.989 3.989 0 0 0-.355.857L.5 5.1v1.8l1.668.185a3.989 3.989 0 0 0 .355.857L1.474 9.253l1.273 1.272 1.311-1.048a3.989 3.989 0 0 0 .857.355L5.1 11.5h1.8l.185-1.668a3.989 3.989 0 0 0 .857-.355l1.311 1.048 1.273-1.272-1.049-1.311a3.989 3.989 0 0 0 .355-.857Z" />' +
+                        '<circle cx="6" cy="6" r="1.5" />' +
+                        '</svg>';
+
+                    var h = '<div class="unite-setting-link-wrapper">';
+                    h += '<div class="unite-setting-link-field">';
+                    h += '<input id="' + ea(id) + '" type="text" name="' + ea(name) + '"';
+                    h += ' value="' + ea(linkVal.url) + '"';
+                    h += ' placeholder="' + ea(i18n_l('Search or enter URL', 'unlimited-elements-for-elementor')) + '"';
+                    h += ' data-settingtype="link" class="' + ea(inputCls) + '"';
+                    h += defaultAttrs(sCopyLink) + ' />';
+                    h += '<button class="unite-setting-link-toggle unite-setting-button uc-tip" type="button"';
+                    h += ' title="' + ea(i18n_l('Options', 'unlimited-elements-for-elementor')) + '">';
+                    h += gearSvg + '</button>';
+                    h += '<div class="unite-setting-link-autocomplete">';
+                    h += '<div class="unite-setting-link-autocomplete-loader">';
+                    h += eh(i18n_l('Loading...', 'unlimited-elements-for-elementor'));
+                    h += '</div>';
+                    h += '<div class="unite-setting-link-autocomplete-items"></div>';
+                    h += '</div></div>';
+                    h += '<div class="unite-setting-link-options unite-settings-exclude">';
+                    h += '<div class="unite-setting-link-option">';
+                    h += '<div class="unite-setting-link-checkbox">';
+                    h += '<input id="' + ea(externalId) + '" class="unite-setting-link-external" type="checkbox"';
+                    h += (linkVal.is_external === 'on' ? ' checked' : '') + ' />';
+                    h += '<label for="' + ea(externalId) + '">';
+                    h += eh(i18n_l('Open in new window', 'unlimited-elements-for-elementor'));
+                    h += '</label></div>';
+                    h += '<div class="unite-setting-link-checkbox">';
+                    h += '<input id="' + ea(nofollowId) + '" class="unite-setting-link-nofollow" type="checkbox"';
+                    h += (linkVal.nofollow === 'on' ? ' checked' : '') + ' />';
+                    h += '<label for="' + ea(nofollowId) + '">';
+                    h += eh(i18n_l('Add nofollow', 'unlimited-elements-for-elementor'));
+                    h += '</label></div></div>';
+                    h += '<div class="unite-setting-link-option">';
+                    h += '<div class="unite-setting-text-wrapper"><div class="unite-setting-text">';
+                    h += eh(i18n_l('Custom attributes', 'unlimited-elements-for-elementor'));
+                    h += '</div></div>';
+                    h += '<input id="' + ea(attributesId) + '" class="unite-setting-link-attributes" type="text"';
+                    h += ' value="' + ea(linkVal.custom_attributes) + '" placeholder="key|value" />';
+                    h += '<div class="unite-setting-helper">';
+                    h += eh(i18n_l('Set custom attributes for the link element. Separate attribute keys from values using the | (pipe) character. Separate key-value pairs with a comma.', 'unlimited-elements-for-elementor'));
+                    h += '</div></div></div></div>';
+                    return h;
+                }
+
                 // --- image ---
                 if (t === 'image') {
                     var toImgObj = function(v) {
@@ -1025,6 +1114,69 @@ var uelm_WidgetSettingsCacheFlags = [];
                     return h;
                 }
 
+                // --- gallery ---
+                if (t === 'gallery') {
+                    var i18n_g = (wp && wp.i18n && wp.i18n.__) ? wp.i18n.__ : function(v) { return v; };
+                    var galleryImages = [];
+                    if (Array.isArray(val))
+                        galleryImages = val;
+                    else if (typeof val === 'string' && val) {
+                        try { galleryImages = JSON.parse(val); } catch (e) { galleryImages = []; }
+                    }
+                    if (!Array.isArray(galleryImages))
+                        galleryImages = [];
+
+                    var galleryCount = galleryImages.length;
+                    var textNone = i18n_g('No images selected', 'unlimited-elements-for-elementor');
+                    var textOne  = i18n_g('%d image selected', 'unlimited-elements-for-elementor');
+                    var textMany = i18n_g('%d images selected', 'unlimited-elements-for-elementor');
+                    var galleryTitle = textNone;
+                    if (galleryCount === 1)
+                        galleryTitle = textOne.replace('%d', String(galleryCount));
+                    else if (galleryCount > 1)
+                        galleryTitle = textMany.replace('%d', String(galleryCount));
+
+                    var plusSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M4.281 10.313V0h1.75v10.313h-1.75ZM0 6.03v-1.75h10.313v1.75H0Z" /></svg>';
+                    var thumbs = galleryImages.slice(0, 7).map(function(image) {
+                        var imgUrl = (image && image.url) ? String(image.url) : '';
+                        var imgId  = (image && image.id != null) ? String(image.id) : '';
+                        return '<div class="unite-setting-gallery-item">'
+                            + '<div class="unite-setting-gallery-image">'
+                            + '<img src="' + ea(imgUrl) + '" alt="' + ea(imgId) + '" />'
+                            + '</div></div>';
+                    }).join('');
+
+                    var h = '<div id="' + ea(id) + '" class="unite-setting-gallery unite-setting-input-object"';
+                    h += ' data-settingtype="gallery" data-name="' + ea(name) + '"';
+                    h += defaultAttrs(s) + '>';
+                    h += '<div class="unite-setting-gallery-header"';
+                    h += ' data-text-none="' + ea(textNone) + '"';
+                    h += ' data-text-one="' + ea(textOne) + '"';
+                    h += ' data-text-default="' + ea(textMany) + '">';
+                    h += eh(galleryTitle);
+                    h += '</div>';
+                    h += '<div class="unite-setting-gallery-content">';
+                    h += '<div class="unite-setting-gallery-empty"' + (galleryCount === 0 ? '' : ' style="display:none"') + '>';
+                    h += '<button class="unite-button-primary unite-setting-gallery-add" type="button">';
+                    h += eh(i18n_g('Add Images', 'unlimited-elements-for-elementor'));
+                    h += '</button></div>';
+                    h += '<div class="unite-setting-gallery-items">';
+                    h += thumbs;
+                    h += '<div class="unite-setting-gallery-item">';
+                    h += '<div class="unite-setting-gallery-image unite-setting-gallery-add">' + plusSvg + '</div>';
+                    h += '</div></div>';
+                    h += '<div class="unite-setting-gallery-actions">';
+                    h += '<button class="unite-setting-gallery-action unite-setting-gallery-clear" type="button"';
+                    h += ' data-text="' + ea(i18n_g('Are you sure you want to clear the gallery?', 'unlimited-elements-for-elementor')) + '">';
+                    h += eh(i18n_g('Clear Gallery', 'unlimited-elements-for-elementor'));
+                    h += '</button>';
+                    h += '<button class="unite-setting-gallery-action unite-setting-gallery-edit" type="button">';
+                    h += eh(i18n_g('Edit Gallery', 'unlimited-elements-for-elementor'));
+                    h += '</button>';
+                    h += '</div></div></div>';
+                    return h;
+                }
+
                 // --- sub-settings (typography, textshadow, textstroke, boxshadow, css_filters) ---
                 if (SUB_SETTINGS_TYPES[t]) {
                     var resetSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path d="M10.606 9.008a5.5 5.5 0 1 1 .68-4.535"/><path d="M11.5.5v4l-3.969-.493"/></svg>';
@@ -1045,9 +1197,9 @@ var uelm_WidgetSettingsCacheFlags = [];
             }
 
             var SKIP_TYPES = {
-                items:1, font_panel:1, gallery:1,
+                items:1, font_panel:1,
                 tabs:1, group_selector:1, custom:1, addon:1, map:1,
-                post:1, link:1, mp3:1, checkbox:1, radio:1,
+                post:1, mp3:1, checkbox:1, radio:1,
                 file:1, date_time:1, multiselect:1, boolean:1
             };
 
@@ -1071,8 +1223,9 @@ var uelm_WidgetSettingsCacheFlags = [];
                 }
                 // static text / html
                 if (t === 'statictext' || t === 'html') {
-                    var stClass = s.hidden ? ' class="unite-setting-hidden"' : '';
-                    return '<li id="' + ea(id) + '_row"' + stClass + '>' +
+                    var stClass = 'unite-setting-row' + (s.hidden ? ' unite-setting-hidden' : '');
+                    return '<li id="' + ea(id) + '_row" class="' + ea(stClass) + '"' +
+                        ' data-name="' + ea(name) + '" data-type="' + ea(t) + '">' +
                         '<span class="unite-settings-static-text">' +
                         (t === 'html' ? (s.text || '') : eh(text)) + '</span></li>';
                 }

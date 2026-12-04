@@ -2593,17 +2593,33 @@ function UniteSettingsUC(){
 			edit: "gallery-edit"
 		};
 
+		if (typeof images == "string") {
+			try {
+				images = JSON.parse(images);
+			} catch (e) {
+				images = [];
+			}
+		}
+
+		if (!Array.isArray(images))
+			images = [];
+
+		// demo placeholders use id 0 and are not media-library attachments
+		var libraryImages = images.filter(function (image) {
+			return image && parseInt(image.id, 10) > 0;
+		});
+
+		if (libraryImages.length === 0)
+			action = "add";
+
 		var options = {
 			frame: "post",
 			state: states[action],
 			multiple: true
 		};
 
-		if (images.length > 0) {
-			if(typeof images == 'string') {
-				images = JSON.parse(images);
-			}
-			var ids = images.map(function (image) {
+		if (libraryImages.length > 0) {
+			var ids = libraryImages.map(function (image) {
 				return image.id;
 			});
 
@@ -4464,14 +4480,50 @@ function UniteSettingsUC(){
 
         objEmpty.hide();
 
+        var hasItemType = objSettingsTemplate.find('[name="item_type"]').length > 0;
+
+        function repeaterHeading(values) {
+            var named = values && values.title != null ? String(values.title).trim() : "";
+
+            if (hasItemType) {
+                if (named !== "")
+                    return { text: named, placeholder: false };
+
+                var type = values && values.item_type ? values.item_type : "image";
+                return {
+                    text: type === "image" ? "Image Item" : "Video Item",
+                    placeholder: false
+                };
+            }
+
+            if (named === "")
+                return { text: "Item Title", placeholder: true };
+
+            return { text: named, placeholder: false };
+        }
+
+        function paintRepeaterHeading(objItemTitle, titleValue, typeValue) {
+            var heading = repeaterHeading({ title: titleValue, item_type: typeValue });
+
+            objItemTitle.text(heading.text);
+            objItemTitle.toggleClass("unite-repeater-item-title-placeholder", heading.placeholder);
+        }
+
         // prepare item values
         if (!itemValues) {
-            var itemNumber = objWrapper.find(".unite-repeater-item").length + 1;
-            var itemTitle  = objWrapper.data("item-title") + " " + itemNumber;
+            if (hasItemType) {
+                itemValues = {
+                    title: "",
+                    item_type: "image"
+                };
+            } else {
+                var itemNumber = objWrapper.find(".unite-repeater-item").length + 1;
+                var itemTitle  = objWrapper.data("item-title") + " " + itemNumber;
 
-            itemValues = {
-                title: itemTitle
-            };
+                itemValues = {
+                    title: itemTitle
+                };
+            }
         }
 
         if (!itemValues._generated_id)
@@ -4480,15 +4532,12 @@ function UniteSettingsUC(){
         // get item html
         var textDelete    = objWrapper.data("text-delete");
         var textDuplicate = objWrapper.data("text-duplicate");
+        var heading       = repeaterHeading(itemValues);
+        var headingClass  = "unite-repeater-item-title" + (heading.placeholder ? " unite-repeater-item-title-placeholder" : "");
 
         var html  = "<div class='unite-repeater-item'>";
         html     += " <div class='unite-repeater-item-header'>";
-
-        if (itemValues.title == "") {
-            html += "   <div class='unite-repeater-item-title unite-repeater-item-title-placeholder'>Item Title</div>";
-        } else {
-            html += "   <div class='unite-repeater-item-title'>" + itemValues.title + "</div>";
-        }
+        html     += "   <div class='" + headingClass + "'>" + heading.text + "</div>";
 
         html += "     <div class='unite-repeater-item-actions'>";
         html += "       <button class='unite-repeater-item-action unite-repeater-item-duplicate uc-tip' title='" + textDuplicate + "'><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M8.625.375H.375v8.25h8.25V.375Z' /><path d='M10.125 3.375h1.5v8.25h-8.25v-1.5' /></svg></button>";
@@ -4551,27 +4600,29 @@ function UniteSettingsUC(){
         var objSettings = new UniteSettingsUC();
         objSettings.init(objItemSettingsWrapper, { cacheValues: itemValues, isRepeaterItem: true });
         objSettings.setValues && objSettings.setValues(itemValues);
+        if (typeof objSettings.runInitialControls === "function")
+            objSettings.runInitialControls();
         objItem.data("objsettings", objSettings);
 
         // init item title change
         var objTitleInput = objSettings.getInputByName("title");
+        var objTypeInput  = objSettings.getInputByName("item_type");
         var objItemTitle  = objItem.find(".unite-repeater-item-title");
 
-        if (objTitleInput && objTitleInput.length) {
-            objTitleInput.on("input", function () {
-                var value = objTitleInput.val();
+        function refreshRepeaterHeading() {
+            var titleValue = (objTitleInput && objTitleInput.length) ? objTitleInput.val() : "";
+            var typeValue  = (objTypeInput && objTypeInput.length) ? objTypeInput.val() : (itemValues.item_type || "image");
 
-                if (value === "") {
-                    objItemTitle
-                        .addClass("unite-repeater-item-title-placeholder")
-                        .text("Item Title");
-                } else {
-                    objItemTitle
-                        .removeClass("unite-repeater-item-title-placeholder")
-                        .text(value);
-                }
-            });
+            paintRepeaterHeading(objItemTitle, titleValue, typeValue);
         }
+
+        if (objTitleInput && objTitleInput.length)
+            objTitleInput.on("input", refreshRepeaterHeading);
+
+        if (hasItemType && objTypeInput && objTypeInput.length)
+            objTypeInput.on("change", refreshRepeaterHeading);
+
+        refreshRepeaterHeading();
 
         t.onSettingChange(null, objWrapper);
     }

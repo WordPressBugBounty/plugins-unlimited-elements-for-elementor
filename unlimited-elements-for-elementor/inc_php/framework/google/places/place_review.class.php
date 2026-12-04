@@ -264,6 +264,67 @@ class UELM_GoogleAPIPlaceReview extends UELM_GoogleAPIModel{
 	}
 
 	/**
+	 * Author link for this review on the given place.
+	 *
+	 * @param string $placeId
+	 *
+	 * @return string
+	 */
+	public function getAuthorUrl($placeId){
+
+		$contributorId = $this->getContributorId();
+		$placeId = trim((string)$placeId);
+
+		if($contributorId === "" || $placeId === "")
+			return "";
+
+		return "https://www.google.com/maps/contrib/" . rawurlencode($contributorId) . "/place/" . rawurlencode($placeId);
+	}
+
+	/**
+	 * Contributor id from Serp user data, or from the official author profile URI.
+	 *
+	 * @return string
+	 */
+	private function getContributorId(){
+
+		if($this->isSerp == true){
+
+			$user = $this->getAttribute("user");
+
+			if(is_array($user) == false)
+				$user = array();
+
+			$contributorId = UniteFunctionsUC::getVal($user, "contributor_id");
+
+			if(!empty($contributorId))
+				return (string)$contributorId;
+
+			return $this->parseContributorId(UniteFunctionsUC::getVal($user, "link"));
+		}
+
+		return $this->parseContributorId($this->getAttribute("author_uri"));
+	}
+
+	/**
+	 * Read the numeric contributor id from a Google Maps contrib URL.
+	 *
+	 * @param mixed $url
+	 *
+	 * @return string
+	 */
+	private function parseContributorId($url){
+
+		if(empty($url) || is_string($url) == false)
+			return "";
+
+		if(preg_match('~/maps/contrib/(\d+)~', $url, $match))
+			return $match[1];
+
+		return "";
+	}
+
+	/**
 	 * Get the time.
 	 *
 	 * @return int

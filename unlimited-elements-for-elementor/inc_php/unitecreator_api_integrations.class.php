@@ -1120,6 +1120,7 @@ class UniteCreatorAPIIntegrations{
 					"rating" => $review->getRating(),
 					"author_name" => $review->getAuthorName(),
 					"author_photo" => $review->getAuthorPhotoUrl(),
+					"author_url" => $review->getAuthorUrl($placeId),
 				);
  
 				$arrReviewsOutput[] = $arrReview;

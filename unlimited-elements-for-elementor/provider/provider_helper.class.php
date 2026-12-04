@@ -405,6 +405,44 @@ class HelperProviderUC{
 		return($arrItems);
 	}
 
+	/**
+	 * default image / video repeater items
+	 * same set the Elementor gallery repeater starts with
+	 */
+	public static function getGalleryImageVideoRepeaterDefaults(){
+
+		$urlImages = GlobalsUC::$urlPluginImages;
+
+		$arrItems = array();
+
+		$arrItems[] = array("item_type"=>"image",
+			"image"=> array("id"=>0,"url"=>$urlImages."gallery1.jpg") );
+
+		$arrItems[] = array("item_type"=>"image",
+			"image"=> array("id"=>0,"url"=>$urlImages."gallery2.jpg") );
+
+		$arrItems[] = array("item_type"=>"youtube",
+			"image"=> array("id"=>0,"url"=>$urlImages."gallery3.jpg"),
+			"url_youtube"=>"qrO4YZeyl0I"
+		);
+
+		$arrItems[] = array("item_type"=>"image",
+			"image"=> array("id"=>0,"url"=>$urlImages."gallery5.jpg") );
+
+		$arrItems[] = array("item_type"=>"vimeo",
+			"image"=> array("id"=>0,"url"=>$urlImages."gallery4.jpg"),
+			"vimeo_id"=>"581014653");
+
+		$arrItems[] = array("item_type"=>"html5",
+			"image"=> array("id"=>0,"url"=>$urlImages."gallery6.jpg"),
+			"url_html5"=> "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4");
+
+		$arrItems[] = array("item_type"=>"image",
+			"image"=> array("id"=>0,"url"=>$urlImages."gallery1.jpg") );
+
+		return($arrItems);
+	}
+
 
 
 	/**

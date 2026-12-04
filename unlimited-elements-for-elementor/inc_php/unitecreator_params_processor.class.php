@@ -1764,12 +1764,28 @@ class UniteCreatorParamsProcessorWork{
 	/**
 	 * get the actual data
 	 */
-	protected function getSliderData_work($data, $value, $name, $valueOnly = false){
+	protected function getSliderData_work($data, $value, $name, $valueOnly = false, $fallbackUnit = "px"){
 
 		if(is_array($value) == false){
 
-			$data[$name."_unit"] = "px";
+			$unit = $fallbackUnit;
+
+			if(empty($unit))
+				$unit = "px";
+
+			if(is_string($unit) && strpos($unit, ",") !== false){
+				$arrUnits = explode(",", $unit);
+				$unit = trim($arrUnits[0]);
+			}
+
+			$data[$name."_unit"] = $unit;
 			$data[$name."_nounit"] = $value;
+
+			// a plain default such as "100" with units "%" must become "100%",
+			// otherwise the gallery script treats it as 100px
+			if($unit != "px" && $value !== "" && $value !== null && is_numeric($value))
+				$data[$name] = $value.$unit;
+
 			return($data);
 		}
 
@@ -1797,7 +1813,9 @@ class UniteCreatorParamsProcessorWork{
 	 */
 	protected function getSliderData($data, $value, $name, $param, $processType){
 
-		$data = $this->getSliderData_work($data, $value, $name);
+		$unit = UniteFunctionsUC::getVal($param, "units", "px");
+
+		$data = $this->getSliderData_work($data, $value, $name, false, $unit);
 
 		$isResponsive = UniteFunctionsUC::getVal($param, "is_responsive");
 		$isResponsive = UniteFunctionsUC::strToBool($isResponsive);
@@ -1810,8 +1828,8 @@ class UniteCreatorParamsProcessorWork{
 			$valueTablet = UniteFunctionsUC::getVal($param, "value_tablet", $defaultValueTablet);
 			$valueMobile = UniteFunctionsUC::getVal($param, "value_mobile", $defaultValueMobile);
 
-			$data = $this->getSliderData_work($data, $valueTablet, $name."_tablet");
-			$data = $this->getSliderData_work($data, $valueMobile, $name."_mobile");
+			$data = $this->getSliderData_work($data, $valueTablet, $name."_tablet", false, $unit);
+			$data = $this->getSliderData_work($data, $valueMobile, $name."_mobile", false, $unit);
 		}
 
 		return($data);
