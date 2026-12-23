@@ -942,6 +942,11 @@ The choice depends on your design preferences. If you want complete control, go 
 == Changelog ==
 
 
+=  2.0.32 - 2026-12-23 =
+
+* Fix: on a WPML translated page, a widget image uses the translated attachment for the alt text, title, caption, and description, not only the file URL
+* Fix: handled some security issues from patchstack
+
 =  2.0.31 - 2026-12-03 =
 
 * Feature: added author_url field in google reviews serp

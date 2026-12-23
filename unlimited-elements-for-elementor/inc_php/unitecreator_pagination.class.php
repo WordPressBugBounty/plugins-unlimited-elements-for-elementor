@@ -356,6 +356,155 @@ class UniteCreatorElementorPagination{
 
 
 	/**
+	 * query args that pagination links may keep.
+	 * WordPress paginate_links() copies every request query key, including attacker-controlled ones.
+	 */
+	private function getAllowedPaginationQueryArgKeys(){
+
+		$arrKeys = array(
+			"s",
+			"orderby",
+			"lang",
+			"ucterms",
+			"ucmeta",
+			"ucauthors",
+			"ucorderby",
+			"ucorderby_meta",
+			"ucorderby_metatype",
+			"ucorderdir",
+			"ucs",
+			"ucpage",
+			"ucoffset",
+			"uccount",
+			"ucpricefrom",
+			"ucpriceto",
+			"ucexclude",
+			"titlestart",
+			"ucmainterm",
+		);
+
+		return($arrKeys);
+	}
+
+
+	/**
+	 * read allow-listed scalar query args from the current request
+	 */
+	private function getAllowedPaginationQueryArgs(){
+
+		$arrArgs = array();
+		$arrKeys = $this->getAllowedPaginationQueryArgKeys();
+
+		foreach($arrKeys as $key){
+
+			$value = UniteFunctionsUC::getGetVar($key, null, UniteFunctionsUC::SANITIZE_NOTHING);
+
+			if($value === null || is_array($value) == true)
+				continue;
+
+			if(is_string($value) == false && is_numeric($value) == false)
+				continue;
+
+			$arrArgs[$key] = $value;
+		}
+
+		return($arrArgs);
+	}
+
+
+	/**
+	 * rebuild one pagination url from the path plus allow-listed query args
+	 */
+	private function rebuildPaginationUrl($url){
+
+		$url = html_entity_decode($url, ENT_QUOTES, "UTF-8");
+
+		if($url === "" || stripos($url, "javascript:") === 0)
+			return($url);
+
+		$fragment = "";
+		$hashPos = strpos($url, "#");
+		if($hashPos !== false){
+			$fragment = substr($url, $hashPos);
+			$url = substr($url, 0, $hashPos);
+		}
+
+		$base = $url;
+		$query = "";
+		$queryPos = strpos($url, "?");
+		if($queryPos !== false){
+			$base = substr($url, 0, $queryPos);
+			$query = substr($url, $queryPos + 1);
+		}
+
+		$arrLinkArgs = array();
+		if($query !== "")
+			wp_parse_str($query, $arrLinkArgs);
+
+		$arrNewArgs = array();
+
+		foreach(array("page", "paged") as $pageKey){
+			if(isset($arrLinkArgs[$pageKey]) == false)
+				continue;
+			if(is_array($arrLinkArgs[$pageKey]) == true)
+				continue;
+			$arrNewArgs[$pageKey] = $arrLinkArgs[$pageKey];
+		}
+
+		$arrAllowed = $this->getAllowedPaginationQueryArgs();
+		foreach($arrAllowed as $key => $value)
+			$arrNewArgs[$key] = $value;
+
+		if(empty($arrNewArgs) == false)
+			$base .= "?" . build_query(urlencode_deep($arrNewArgs));
+
+		$base .= $fragment;
+
+		// encode brackets before esc_url so request data cannot form shortcode syntax
+		$base = str_replace(array("[", "]"), array("%5B", "%5D"), $base);
+		$base = esc_url($base);
+		$base = str_replace(array("[", "]"), array("%5B", "%5D"), $base);
+
+		return($base);
+	}
+
+
+	/**
+	 * sanitize pagination html before it is printed into content that later runs do_shortcode()
+	 */
+	private function sanitizePaginationHtml($html){
+
+		if(is_string($html) == false || $html === "")
+			return($html);
+
+		$html = preg_replace_callback(
+			'/href=(["\'])([^"\']*)\1/i',
+			array($this, "sanitizePaginationHrefMatch"),
+			$html
+		);
+
+		if(is_string($html) == false)
+			return("");
+
+		$html = str_replace(array("[", "]"), array("%5B", "%5D"), $html);
+
+		return($html);
+	}
+
+
+	/**
+	 * callback for pagination href sanitizing
+	 */
+	private function sanitizePaginationHrefMatch($arrMatch){
+
+		$quote = $arrMatch[1];
+		$url = $this->rebuildPaginationUrl($arrMatch[2]);
+
+		return("href=" . $quote . $url . $quote);
+	}
+
+
+	/**
 	 * put pagination
 	 */
 	public function getHTMLPaginationByElementor($arrValues, $isArchivePage){
@@ -392,6 +541,8 @@ class UniteCreatorElementorPagination{
 
 			$pagination = paginate_links($options);
 		}
+
+		$pagination = $this->sanitizePaginationHtml($pagination);
 
 		$html = "<div class='uc-posts-pagination'>$pagination</div>";
 		
@@ -891,6 +1042,8 @@ class UniteCreatorElementorPagination{
 		$addArgs = "data-e-disable-page-transition=\"true\"";
 		
 		$pagination = $this->addHtmlArguments($pagination, $addArgs);
+
+		$pagination = $this->sanitizePaginationHtml($pagination);
 		
 		uelm_echo($pagination);
 	}

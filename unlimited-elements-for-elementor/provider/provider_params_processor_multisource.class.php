@@ -1332,6 +1332,9 @@ class UniteCreatetorParamsProcessorMultisource{
 		}
 				
 		$arrItems = $this->getItems($itemsSource, $arrData);
+
+		if($itemsSource !== self::SOURCE_REPEATER && $itemsSource !== self::SOURCE_DEMO && $itemsSource !== "items")
+			$arrItems = HelperProviderUC::neutralizeUntrustedShortcodes($arrItems);
 				
 		$data[$name] = $arrItems;
 		

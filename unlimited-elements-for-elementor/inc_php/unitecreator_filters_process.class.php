@@ -34,6 +34,7 @@ class UniteCreatorFiltersProcess{
 	private static $isAjaxCache = null;
 	private static $isModeReplace = false;
 	private static $numTotalPosts;
+	private static $arrAllowedOrderbyMetaKeys = null;
 
 	private static $originalQueryVars = null;
 	private $contentWidgetsDebug = array();
@@ -636,7 +637,7 @@ class UniteCreatorFiltersProcess{
 		if($orderby == "meta"){
 
 			$orderbyMeta = UniteFunctionsUC::getVal($request, "ucorderby_meta");
-			$orderbyMeta = UniteProviderFunctionsUC::sanitizeVar($orderbyMeta, UniteFunctionsUC::SANITIZE_KEY);
+			$orderbyMeta = sanitize_key($orderbyMeta);
 
 			$orderbyMetaType = UniteFunctionsUC::getVal($request, "ucorderby_metatype");
 			$orderbyMetaType = UniteProviderFunctionsUC::sanitizeVar($orderbyMetaType, UniteFunctionsUC::SANITIZE_KEY);
@@ -662,10 +663,13 @@ class UniteCreatorFiltersProcess{
 			return($arrOutput);
 
 		$orderby = $arrMeta[0];
-		$metaName = $arrMeta[1];
-		$metaType = $arrMeta[2];
+		$metaName = sanitize_key($arrMeta[1]);
+		$metaType = sanitize_key($arrMeta[2]);
 
 		if($orderby != "meta")
+			return($arrOutput);
+
+		if(empty($metaName))
 			return($arrOutput);
 
 		$arrOutput["orderby"] = $orderby;
@@ -1273,6 +1277,9 @@ class UniteCreatorFiltersProcess{
 
 		if(empty($metaKey))
 			return(array());
+ 
+		if(is_protected_meta($metaKey, "post"))
+			return(array());
 
 		$arrAllowed = array_keys(HelperProviderUC::getArrMetaCompareSelect());
 
@@ -1492,15 +1499,11 @@ class UniteCreatorFiltersProcess{
 				
 		$existingTaxQuery = UniteFunctionsUC::getVal($args, "tax_query");
 				
-		//if replace terms mode - just delete the existing tax query
+		//replace mode may swap include terms only when the request actually sends terms
 		if(self::$isModeReplace == true){
 			
-			if(empty($arrTaxQuery)){
-				
-				$args["tax_query"] = array();
+			if(empty($arrTaxQuery))
 				return($args);
-				
-			}
 			
 			$existingTaxQuery = $this->keepNotInTaxQuery($existingTaxQuery);
 		}
@@ -1523,6 +1526,216 @@ class UniteCreatorFiltersProcess{
 		$args["tax_query"] = $newTaxQuery;
 
 		return($args);
+	}
+
+
+	/**
+	 * get the page content used to validate request sort meta keys
+	 */
+	private function getFilterPageContent(){
+
+		if(is_array(self::$arrContent) && empty(self::$arrContent) == false)
+			return(self::$arrContent);
+
+		$postID = UniteFunctionsUC::getPostGetVariable("layoutid", "", UniteFunctionsUC::SANITIZE_KEY);
+		$postID = (int)$postID;
+
+		if(empty($postID) && class_exists("\\Elementor\\Plugin")){
+
+			$plugin = \Elementor\Plugin::$instance;
+
+			if(!empty($plugin->documents)){
+
+				$document = $plugin->documents->get_current();
+
+				if(!empty($document))
+					$postID = (int)$document->get_main_id();
+			}
+		}
+
+		if(empty($postID))
+			$postID = (int)get_queried_object_id();
+
+		if(empty($postID))
+			$postID = (int)get_the_ID();
+
+		if(empty($postID))
+			return(array());
+
+		$platform = UniteFunctionsUC::getPostGetVariable("platform", "", UniteFunctionsUC::SANITIZE_TEXT_FIELD);
+		$isGutenberg = (self::$isGutenberg == true || $platform == "gutenberg");
+
+		if($isGutenberg == false){
+
+			$arrContent = HelperProviderCoreUC_EL::getElementorContentByPostID($postID);
+
+			if(is_array($arrContent) && empty($arrContent) == false)
+				return($arrContent);
+		}
+
+		if(class_exists("UniteCreatorGutenbergIntegrate") && HelperProviderCoreUC_EL::isPostReadable($postID)){
+
+			if(self::$objGutenberg == null)
+				self::$objGutenberg = new UniteCreatorGutenbergIntegrate();
+
+			$arrContent = self::$objGutenberg->getPostBlocks($postID);
+
+			if(is_array($arrContent))
+				return($arrContent);
+		}
+
+		return(array());
+	}
+
+
+	/**
+	 * add one configured sort meta key when it is safe to query
+	 */
+	private function addAllowedOrderbyMetaKey(&$arrKeys, $metaKey){
+
+		$metaKey = sanitize_key(trim((string)$metaKey));
+
+		if(empty($metaKey))
+			return;
+
+		if(is_protected_meta($metaKey, "post"))
+			return;
+
+		if(in_array($metaKey, $arrKeys, true) == false)
+			$arrKeys[] = $metaKey;
+	}
+
+
+	/**
+	 * collect sort meta keys from one widget settings array
+	 */
+	private function collectAllowedOrderbyMetaKeysFromSettings($settings, &$arrKeys){
+
+		if(is_array($settings) == false)
+			return;
+
+		$arrFields = UniteFunctionsUC::getVal($settings, "fields_fields");
+
+		if(empty($arrFields)){
+
+			$arrFieldsWrap = UniteFunctionsUC::getVal($settings, "fields");
+
+			if(is_array($arrFieldsWrap))
+				$arrFields = UniteFunctionsUC::getVal($arrFieldsWrap, "fields_fields");
+		}
+
+		$widgetMetaName = trim((string)UniteFunctionsUC::getVal($settings, "meta_name"));
+		$isEnableMeta = UniteFunctionsUC::getVal($settings, "enable_meta");
+		$isEnableMeta = UniteFunctionsUC::strToBool($isEnableMeta);
+
+		if(is_array($arrFields)){
+
+			foreach($arrFields as $field){
+
+				if(is_array($field) == false)
+					continue;
+
+				$type = UniteFunctionsUC::getVal($field, "type");
+
+				if($type != "meta")
+					continue;
+
+				$fieldMetaName = trim((string)UniteFunctionsUC::getVal($field, "meta_name"));
+
+				if($fieldMetaName === "" && $isEnableMeta == true)
+					$fieldMetaName = $widgetMetaName;
+
+				$this->addAllowedOrderbyMetaKey($arrKeys, $fieldMetaName);
+			}
+		}
+
+		if($isEnableMeta == true)
+			$this->addAllowedOrderbyMetaKey($arrKeys, $widgetMetaName);
+	}
+
+
+	/**
+	 * walk page content and collect configured sort meta keys
+	 */
+	private function collectAllowedOrderbyMetaKeysFromContent($arrContent, &$arrKeys){
+
+		if(is_array($arrContent) == false)
+			return;
+
+		$isElement = isset($arrContent["elType"]) || isset($arrContent["widgetType"]) || isset($arrContent["blockName"]);
+
+		if($isElement == true){
+
+			$settings = array();
+
+			if(isset($arrContent["blockName"])){
+
+				if(self::$objGutenberg == null && class_exists("UniteCreatorGutenbergIntegrate"))
+					self::$objGutenberg = new UniteCreatorGutenbergIntegrate();
+
+				if(self::$objGutenberg != null)
+					$settings = self::$objGutenberg->getSettingsFromBlock($arrContent);
+
+			}else{
+				$settings = UniteFunctionsUC::getVal($arrContent, "settings");
+			}
+
+			$this->collectAllowedOrderbyMetaKeysFromSettings($settings, $arrKeys);
+
+			$arrChildren = UniteFunctionsUC::getVal($arrContent, "elements");
+
+			if(empty($arrChildren))
+				$arrChildren = UniteFunctionsUC::getVal($arrContent, "innerBlocks");
+
+			if(is_array($arrChildren))
+				$this->collectAllowedOrderbyMetaKeysFromContent($arrChildren, $arrKeys);
+
+			return;
+		}
+
+		foreach($arrContent as $child){
+
+			if(is_array($child))
+				$this->collectAllowedOrderbyMetaKeysFromContent($child, $arrKeys);
+		}
+	}
+
+
+	/**
+	 * get sort meta keys configured on the current page
+	 */
+	private function getAllowedOrderbyMetaKeys(){
+
+		if(self::$arrAllowedOrderbyMetaKeys !== null)
+			return(self::$arrAllowedOrderbyMetaKeys);
+
+		$arrKeys = array();
+		$arrContent = $this->getFilterPageContent();
+
+		$this->collectAllowedOrderbyMetaKeysFromContent($arrContent, $arrKeys);
+
+		self::$arrAllowedOrderbyMetaKeys = $arrKeys;
+
+		return(self::$arrAllowedOrderbyMetaKeys);
+	}
+
+
+	/**
+	 * request sort meta keys must be configured on the page and must not be protected
+	 */
+	private function isAllowedRequestOrderbyMetaKey($metaKey){
+
+		$metaKey = sanitize_key($metaKey);
+
+		if(empty($metaKey))
+			return(false);
+
+		if(is_protected_meta($metaKey, "post"))
+			return(false);
+
+		$arrAllowed = $this->getAllowedOrderbyMetaKeys();
+
+		return(in_array($metaKey, $arrAllowed, true));
 	}
 
 
@@ -1590,14 +1803,13 @@ class UniteCreatorFiltersProcess{
 		//orderby
 		if(!empty($orderby) && $orderby != "default"){
 
-			$args["orderby"] = $orderby;
-
 			if($orderby == "meta"){
 
 				$metaName = UniteFunctionsUC::getVal($arrFilters, "orderby_metaname");
 				$metaType = UniteFunctionsUC::getVal($arrFilters, "orderby_metatype");
+				$metaName = sanitize_key($metaName);
 
-				if(!empty($metaName)){
+				if($this->isAllowedRequestOrderbyMetaKey($metaName) == true){
 
 					if($metaType == "number")
 						$args["orderby"] = "meta_value_num";
@@ -1605,19 +1817,21 @@ class UniteCreatorFiltersProcess{
 						$args["orderby"] = "meta_value";
 
 					$args["meta_key"] = $metaName;
-
 				}
 
-			}
+			}else{
 
-			if($orderby == UniteFunctionsWPUC::SORTBY_PRICE){
-				$args["orderby"] = "meta_value_num";
-				$args["meta_key"] = "_price";
-			}
+				$args["orderby"] = $orderby;
 
-			if($orderby == UniteFunctionsWPUC::SORTBY_SALE_PRICE){
-				$args["orderby"] = "meta_value_num";
-				$args["meta_key"] = "_sale_price";
+				if($orderby == UniteFunctionsWPUC::SORTBY_PRICE){
+					$args["orderby"] = "meta_value_num";
+					$args["meta_key"] = "_price";
+				}
+
+				if($orderby == UniteFunctionsWPUC::SORTBY_SALE_PRICE){
+					$args["orderby"] = "meta_value_num";
+					$args["meta_key"] = "_sale_price";
+				}
 			}
 
 		}

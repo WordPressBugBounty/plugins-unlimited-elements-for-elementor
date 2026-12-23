@@ -46,6 +46,8 @@ class UniteCreatorTemplateEngine extends UniteCreatorTemplateEngineWork{
 			return;
 		}
 
+		$metaValue = HelperProviderUC::neutralizeUntrustedShortcodes($metaValue);
+
 		uelm_echo(wp_kses_post($metaValue));
 	}
 
@@ -91,6 +93,7 @@ class UniteCreatorTemplateEngine extends UniteCreatorTemplateEngineWork{
 		
 		if(!empty($key)){
 			$value = get_term_meta($termID, $key, true);
+			$value = HelperProviderUC::neutralizeUntrustedShortcodes($value);
 			return($value);
 		}
 			
@@ -157,6 +160,7 @@ class UniteCreatorTemplateEngine extends UniteCreatorTemplateEngineWork{
 		}
 
 		$value = get_user_meta($userID, $key, true);
+		$value = HelperProviderUC::neutralizeUntrustedShortcodes($value);
 		
 		return($value);
 	}
@@ -168,6 +172,7 @@ class UniteCreatorTemplateEngine extends UniteCreatorTemplateEngineWork{
 	public function getPostMeta($postID, $key){
 		
 		$metaValue = get_post_meta($postID, $key, true);
+		$metaValue = HelperProviderUC::neutralizeUntrustedShortcodes($metaValue);
 		
 		return($metaValue);
 	}
@@ -185,6 +190,8 @@ class UniteCreatorTemplateEngine extends UniteCreatorTemplateEngineWork{
 		
 		if(is_string($value) == false)
 			return(true);
+
+		$value = HelperProviderUC::neutralizeUntrustedShortcodes($value);
 		
 		uelm_echo(wp_kses_post($value));
 	}

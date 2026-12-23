@@ -44,6 +44,60 @@ var uelm_WidgetSettingsCacheFlags = [];
         // refs
         const widgetRef         = we.useRef(null);
         const widgetLoaderRef   = we.useRef(null);
+
+        // style tags inserted with innerHTML do not apply inside the editor iframe
+        // until they are created again in that document
+        function insertWidgetHtml(node, html) {
+            if (!node)
+                return;
+
+            var doc = node.ownerDocument;
+            node.innerHTML = html || "";
+
+            var styles = node.querySelectorAll("style");
+            for (var i = 0; i < styles.length; i++) {
+                var oldStyle = styles[i];
+                var styleEl = doc.createElement("style");
+
+                if (oldStyle.id)
+                    styleEl.id = oldStyle.id;
+
+                var styleName = oldStyle.getAttribute("name");
+                if (styleName)
+                    styleEl.setAttribute("name", styleName);
+
+                styleEl.textContent = oldStyle.textContent;
+                oldStyle.parentNode.replaceChild(styleEl, oldStyle);
+            }
+
+            var scripts = node.querySelectorAll("script");
+            for (var s = 0; s < scripts.length; s++) {
+                var oldScript = scripts[s];
+                var scriptEl = doc.createElement("script");
+
+                if (oldScript.type)
+                    scriptEl.type = oldScript.type;
+
+                if (oldScript.src)
+                    scriptEl.src = oldScript.src;
+                else
+                    scriptEl.text = oldScript.textContent;
+
+                oldScript.parentNode.replaceChild(scriptEl, oldScript);
+            }
+        }
+
+        const widgetMountRef = wp.compose.useRefEffect(function (node) {
+            widgetRef.current = node;
+
+            if (widgetContent)
+                insertWidgetHtml(node, widgetContent);
+
+            return function () {
+                if (widgetRef.current === node)
+                    widgetRef.current = null;
+            };
+        }, [widgetContent]);
         const widgetRequestRef  = we.useRef(null);
 
         const ucSettingsRef     = we.useRef(new UniteSettingsUC());
@@ -395,15 +449,18 @@ var uelm_WidgetSettingsCacheFlags = [];
             
             if (css && css !== lastSelectorsCssRef.current) {
 
-                if ($root.find("[name=uc_selectors_css]").length === 0) {
-                    $root.prepend('<style name="uc_selectors_css"></style>');
+                var styleNode = $root.find("[name=uc_selectors_css]")[0];
+                if (!styleNode) {
+                    var doc = $root[0].ownerDocument;
+                    styleNode = doc.createElement("style");
+                    styleNode.setAttribute("name", "uc_selectors_css");
+                    $root[0].insertBefore(styleNode, $root[0].firstChild);
                 }
-                const $style = $root.find('[name=uc_selectors_css]');
-                const prevCss = $style.text() || '';
 
+                const prevCss = styleNode.textContent || "";
                 const mergedCss = mergeCss(prevCss, css);
 
-                $style.text(mergedCss);
+                styleNode.textContent = mergedCss;
                 lastSelectorsCssRef.current = mergedCss;
                 
             	if(isDetailedDebug == true)
@@ -1627,15 +1684,6 @@ var uelm_WidgetSettingsCacheFlags = [];
             };
         }, [settingsId]);
 
-        // insert widget HTML into DOM
-        we.useEffect(function () {
-            debug('[effect 4]');
-
-            if (!widgetContent) return;
-            jQuery(widgetRef.current).html(widgetContent);
-
-        }, [widgetContent]);
-
         // sidebar visibility logic
         we.useEffect(function () {
             debug('[effect 5]');
@@ -1828,7 +1876,7 @@ var uelm_WidgetSettingsCacheFlags = [];
 
         var widget = el(
             "div", { className: "ue-gutenberg-widget-wrapper" },
-            widgetContent && el("div", { className: "ue-gutenberg-widget-content", id: widgetId, ref: widgetRef }),
+            widgetContent && el("div", { className: "ue-gutenberg-widget-content", id: widgetId, ref: widgetMountRef }),
             widgetContent && el("div", { className: "ue-gutenberg-widget-loader", ref: widgetLoaderRef }, el(wc.Spinner)),
             !widgetContent && el("div", { className: "ue-gutenberg-widget-placeholder" }, el(wc.Spinner)),
         );

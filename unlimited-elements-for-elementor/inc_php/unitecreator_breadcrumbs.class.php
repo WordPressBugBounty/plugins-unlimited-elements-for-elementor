@@ -12,6 +12,23 @@ if(!defined('ABSPATH')) exit;
 class UniteCreatorBreadcrumbs {
 	
 	public static $showDebug = false;
+
+	/**
+	 * Decode stored entities, then escape for HTML output.
+	 * Catalog templates print breadcrumb.text with |raw.
+	 *
+	 * @param string $text Breadcrumb label
+	 * @return string Safe breadcrumb label
+	 */
+	private function escapeBreadcrumbText($text){
+
+		if(is_string($text) == false)
+			$text = "";
+
+		$text = html_entity_decode($text, ENT_QUOTES, "UTF-8");
+
+		return esc_html($text);
+	}
 	
     /**
      * Get page items for breadcrumb
@@ -156,13 +173,13 @@ class UniteCreatorBreadcrumbs {
 		
         if($frontPageID && $frontPageID == $currentPageID) {
             return array(
-                'text' => html_entity_decode($home_text, ENT_QUOTES, 'UTF-8'),
+                'text' => $this->escapeBreadcrumbText($home_text),
                 'url' => '',
                 'type' => ''
             );
         } else {
             return array(
-                'text' => html_entity_decode($home_text, ENT_QUOTES, 'UTF-8'),
+                'text' => $this->escapeBreadcrumbText($home_text),
                 'url' => home_url('/'),
                 'type' => ''
             );
@@ -182,7 +199,7 @@ class UniteCreatorBreadcrumbs {
         if($postsPageID) {
             $page = get_post($postsPageID);
             $items[] = array(
-                'text' => html_entity_decode($page->post_title, ENT_QUOTES, 'UTF-8'),
+                'text' => $this->escapeBreadcrumbText($page->post_title),
                 'url' => '',
                 'typ' => ''
             );
@@ -228,7 +245,7 @@ class UniteCreatorBreadcrumbs {
             $label = !empty($current_category->labels->name) ? $current_category->labels->name : $current_category->name;
             $url = ($current_category->has_archive) ? get_post_type_archive_link($current_category->name) : '';
             $items[] = array(
-                'text' => html_entity_decode($label, ENT_QUOTES, 'UTF-8'),
+                'text' => $this->escapeBreadcrumbText($label),
                 'url' => $url,
                 'type' => ''
             );
@@ -270,7 +287,7 @@ class UniteCreatorBreadcrumbs {
             if(!is_wp_error($ancestor_obj)) {
             	            	
                 $items[] = array(
-                    'text' => html_entity_decode($ancestor_obj->name, ENT_QUOTES, 'UTF-8'),
+                    'text' => $this->escapeBreadcrumbText($ancestor_obj->name),
                     'url' => get_category_link($ancestor_id),
                 	'type' => $this->getCategoryType($ancestor_obj)
                 );
@@ -278,7 +295,7 @@ class UniteCreatorBreadcrumbs {
         }
         
         $items[] = array(
-            'text' => html_entity_decode($current_category->name, ENT_QUOTES, 'UTF-8'),
+            'text' => $this->escapeBreadcrumbText($current_category->name),
             'url' => '',
         	'type' => $this->getCategoryType($current_category)
         );
@@ -304,14 +321,14 @@ class UniteCreatorBreadcrumbs {
 		
         foreach($ancestors as $ancestor_id) {
             $items[] = array(
-                'text' => html_entity_decode(get_the_title($ancestor_id), ENT_QUOTES, 'UTF-8'),
+                'text' => $this->escapeBreadcrumbText(get_the_title($ancestor_id)),
                 'url' => get_permalink($ancestor_id),
             	'type' => UniteFunctionsWPUC::getPostTypeTitleByPost($ancestor_id)
             );
         }
 
         $items[] = array(
-            'text' => html_entity_decode(get_the_title(), ENT_QUOTES, 'UTF-8'),
+            'text' => $this->escapeBreadcrumbText(get_the_title()),
             'url' => '',
             'type' => UniteFunctionsWPUC::getPostTypeTitle()
         );
@@ -335,7 +352,7 @@ class UniteCreatorBreadcrumbs {
       	 return($items);
      	
       $items[] = array(
-        'text' => html_entity_decode($posts_page->post_title, ENT_QUOTES, 'UTF-8'),
+        'text' => $this->escapeBreadcrumbText($posts_page->post_title),
 		'url' => get_permalink($postsPageID),
 		'type' => UniteFunctionsWPUC::getPostTypeTitle($posts_page->post_type)
 	  );
@@ -355,7 +372,7 @@ class UniteCreatorBreadcrumbs {
     		return($items);
 	    
 	    $items[] = array(
-	    	'text' => html_entity_decode($objPostType->labels->name, ENT_QUOTES, 'UTF-8'),
+	    	'text' => $this->escapeBreadcrumbText($objPostType->labels->name),
 	    	'url' => get_post_type_archive_link($objPostType->name),
 	    	'type' => ""
 	    );
@@ -426,7 +443,7 @@ class UniteCreatorBreadcrumbs {
                         	$is_current = ($cat_id === $category->term_id);
                                                     	
                             $items[] = array(
-                                'text' => html_entity_decode($cat_obj->name, ENT_QUOTES, 'UTF-8'),
+                                'text' => $this->escapeBreadcrumbText($cat_obj->name),
                                 'url' => $is_current ? get_category_link($cat_id) : get_category_link($cat_id),
                             	'type' => $this->getCategoryType($category)
                             );
@@ -438,7 +455,7 @@ class UniteCreatorBreadcrumbs {
 		
         
         $items[] = array(
-            'text' => html_entity_decode(get_the_title(), ENT_QUOTES, 'UTF-8'),
+            'text' => $this->escapeBreadcrumbText(get_the_title()),
             'url' => '',
 			'type' => UniteFunctionsWPUC::getPostTypeTitle()
         );
@@ -460,7 +477,7 @@ class UniteCreatorBreadcrumbs {
             $label = !empty($post_type->labels->name) ? $post_type->labels->name : $post_type->name;
             $url = ($post_type->has_archive) ? get_post_type_archive_link($post_type->name) : '';
             $items[] = array(
-                'text' => html_entity_decode($label, ENT_QUOTES, 'UTF-8'),
+                'text' => $this->escapeBreadcrumbText($label),
                 'url' => $url,
                 'type' => ''
             );
@@ -479,7 +496,7 @@ class UniteCreatorBreadcrumbs {
         $items = array();
 
         $items[] = array(
-            'text' => html_entity_decode(single_tag_title('', false), ENT_QUOTES, 'UTF-8'),
+            'text' => $this->escapeBreadcrumbText(single_tag_title('', false)),
             'url' => '',
         	'type' => ''
         );
@@ -497,7 +514,7 @@ class UniteCreatorBreadcrumbs {
     	$items = array();
 
         $items[] = array(
-            'text' => html_entity_decode(get_the_author(), ENT_QUOTES, 'UTF-8'),
+            'text' => $this->escapeBreadcrumbText(get_the_author()),
             'url' => '',
         	'type' => ''
         );
@@ -515,7 +532,7 @@ class UniteCreatorBreadcrumbs {
         $items = array();
 
         $items[] = array(
-            'text' => $search_page_text . ' "' . get_search_query() . '"',
+            'text' => $this->escapeBreadcrumbText($search_page_text . ' "' . get_search_query(false) . '"'),
             'url' => '',
         	'type' => ''
        	);
@@ -533,19 +550,19 @@ class UniteCreatorBreadcrumbs {
 
         if(is_year()) {
             $items[] = array(
-                'text' => html_entity_decode(get_the_date('Y'), ENT_QUOTES, 'UTF-8'),
+                'text' => $this->escapeBreadcrumbText(get_the_date('Y')),
                 'url' => '',
                 'type' => ''
             );
         } elseif(is_month()) {
             $items[] = array(
-                'text' => html_entity_decode(get_the_date('F Y'), ENT_QUOTES, 'UTF-8'),
+                'text' => $this->escapeBreadcrumbText(get_the_date('F Y')),
                 'url' => '',
                 'type' => ''
             );
         } elseif(is_day()) {
             $items[] = array(
-                'text' => html_entity_decode(get_the_date('F j, Y'), ENT_QUOTES, 'UTF-8'),
+                'text' => $this->escapeBreadcrumbText(get_the_date('F j, Y')),
                 'url' => '',
                 'type' => ''
             );

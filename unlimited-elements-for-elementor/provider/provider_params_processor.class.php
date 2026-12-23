@@ -35,6 +35,8 @@ class UniteCreatorParamsProcessor extends UniteCreatorParamsProcessorWork{
 		if(is_numeric($imageID) === false)
 			return($data);
 
+		$imageID = UniteCreatorWpmlIntegrate::getTranslatedAttachmentID($imageID);
+
 		$post = get_post($imageID);
 
 		if(empty($post))
@@ -69,6 +71,8 @@ class UniteCreatorParamsProcessor extends UniteCreatorParamsProcessorWork{
 
 		if(is_numeric($imageID) === false)
 			return($data);
+
+		$imageID = UniteCreatorWpmlIntegrate::getTranslatedAttachmentID($imageID);
 
 		$arrSizes = UniteFunctionsWPUC::getArrThumbSizes();
 
@@ -281,6 +285,8 @@ class UniteCreatorParamsProcessor extends UniteCreatorParamsProcessorWork{
 					
 				}
 								
+				$item = HelperProviderUC::neutralizeUntrustedShortcodes($item, array("link"));
+
 				$arrOutput[] = $item;
 			}
 
@@ -288,6 +294,7 @@ class UniteCreatorParamsProcessor extends UniteCreatorParamsProcessorWork{
 			if($addCustomFields == true)
 				$arrOutput = $this->addCustomFieldsToTermsArray($arrOutput);
 
+			$arrOutput = HelperProviderUC::neutralizeUntrustedShortcodes($arrOutput, array("link"));
 			
 			return($arrOutput);
 		}
@@ -1059,6 +1066,9 @@ class UniteCreatorParamsProcessor extends UniteCreatorParamsProcessorWork{
 		$arrData = apply_filters("uelm_modify_post_data", $arrData);
 		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy hook name kept for existing callbacks.
 		$arrData = apply_filters("ue_modify_post_data", $arrData);
+
+		// Keep post content shortcodes working through WordPress content filters.
+		$arrData = HelperProviderUC::neutralizeUntrustedShortcodes($arrData, array("content"));
 		
 		return($arrData);
 	}
@@ -4848,6 +4858,8 @@ class UniteCreatorParamsProcessor extends UniteCreatorParamsProcessorWork{
 				if(empty($arrInstagramItems))
 					$arrInstagramItems = array();
 
+				$arrInstagramItems = HelperProviderUC::neutralizeUntrustedShortcodes($arrInstagramItems);
+
 				$data[$name."_items"] = $arrInstagramItems;
 
 			break;
@@ -5915,9 +5927,28 @@ class UniteCreatorParamsProcessor extends UniteCreatorParamsProcessorWork{
 
 
 	/**
+	 * preview / editor users query is allowed only for users who can list users.
+	 * live frontend output of a saved widget stays unchanged.
+	 */
+	private function canQueryUsersData(){
+
+		if(HelperProviderUC::isWidgetOutputPreview() == false)
+			return(true);
+
+		if(current_user_can("list_users") == true)
+			return(true);
+
+		return(false);
+	}
+
+
+	/**
 	 * get users data
 	 */
 	public function getWPUsersData($value, $name, $processType, $param){
+
+		if($this->canQueryUsersData() == false)
+			return(array());
 		
 		$showDebug = UniteFunctionsUC::getVal($value, $name."_show_query_debug");
 		$showDebug = UniteFunctionsUC::strToBool($showDebug);

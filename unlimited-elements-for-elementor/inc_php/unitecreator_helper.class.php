@@ -320,8 +320,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 		}
 
 		/**
-		 * check if there is permissions from query
-		 * and it's logged in or local
+		 * check if the query flag is set and the current user is an administrator
+		 * Host is not a capability check: any client can send Host: localhost
 		 */
 		public static function hasPermissionsFromQuery($getvar){
 
@@ -339,9 +339,6 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 			if($isEnabled == false)
 				return(false);
 
-			if(GlobalsUC::$isLocal == true)
-				return(true);
-			
 			if(UniteFunctionsWPUC::isCurrentUserHasPermissions() == true)
 				return(true);
 

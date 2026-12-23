@@ -5254,6 +5254,38 @@ function UniteSettingsUC(){
 	}
 
 	/**
+	 * widget root id inside the selector wrapper
+	 * the block canvas lives in an iframe, so the parent document lookup is not enough
+	 */
+	function findSelectorRootId(wrapperId) {
+
+		function fromDocument(doc) {
+			if (!doc || typeof doc.getElementById !== "function")
+				return "";
+
+			var wrapper = doc.getElementById(wrapperId);
+			if (!wrapper || typeof wrapper.querySelector !== "function")
+				return "";
+
+			var root = wrapper.querySelector(".ue-widget-root");
+			if (!root || !root.id)
+				return "";
+
+			return root.id;
+		}
+
+		var rootId = fromDocument(document);
+		if (rootId)
+			return rootId;
+
+		var frame = window.frames["editor-canvas"];
+		if (frame)
+			return fromDocument(frame.document);
+
+		return "";
+	}
+
+	/**
 	 * prepare selector
 	 */
 	function prepareSelector(selector) {
@@ -5263,10 +5295,10 @@ function UniteSettingsUC(){
 				selector = selector.trim();
 
 				if (g_selectorWrapperID) {
-                    let selectorId = jQuery('#' + g_selectorWrapperID + ' .ue-widget-root').attr('id');
-                    selector = ".ue-widget-root." + selectorId + " " + selector;
-                }
-					
+					var selectorId = findSelectorRootId(g_selectorWrapperID);
+					if (selectorId)
+						selector = ".ue-widget-root." + selectorId + " " + selector;
+				}
 
 				return selector;
 			})

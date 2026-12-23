@@ -1806,8 +1806,12 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 			$isAcfActive = UniteCreatorAcfIntegrate::isAcfActive();
 
-			if($isAcfActive == false)
+			if($isAcfActive == false){
+				$arrMeta = HelperProviderUC::neutralizeUntrustedShortcodes($arrMeta);
+				self::$cacheTermCustomFields[$cacheKey] = $arrMeta;
+
 				return($arrMeta);
+			}
 
 			//merge with acf
 
@@ -1816,6 +1820,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 			if(!empty($arrCustomFields))
 				$arrMeta = array_merge($arrMeta, $arrCustomFields);
+
+			$arrMeta = HelperProviderUC::neutralizeUntrustedShortcodes($arrMeta);
 
 			self::$cacheTermCustomFields[$cacheKey] = $arrMeta;
 
@@ -1849,6 +1855,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 			$value = trim($value);
 
+			$value = HelperProviderUC::neutralizeUntrustedShortcodes($value);
+
 			return($value);
 		}
 
@@ -1879,6 +1887,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 				$value = json_encode($value);
 
 			$value = trim($value);
+
+			$value = HelperProviderUC::neutralizeUntrustedShortcodes($value);
 
 			return($value);
 		}
@@ -1936,6 +1946,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 				return($arrCustomFields);
 			}
 
+			$arrCustomFields = HelperProviderUC::neutralizeUntrustedShortcodes($arrCustomFields);
 
 			return($arrCustomFields);
 		}
@@ -1977,6 +1988,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 			$arrMeta = get_post_meta($postID);
 			
 			$arrMetaOutput = self::modifyMetaArray($arrMeta, $getSystemVars, $prefix);
+
+			$arrMetaOutput = HelperProviderUC::neutralizeUntrustedShortcodes($arrMetaOutput);
 			
 			return($arrMetaOutput);
 		}
@@ -2004,6 +2017,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 				$arrMetaOutput[$key] = $item;
 			}
+
+			$arrMetaOutput = HelperProviderUC::neutralizeUntrustedShortcodes($arrMetaOutput);
 
 			return($arrMetaOutput);
 		}
@@ -2246,12 +2261,14 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 		if($isAcfActive == false){
 			$arrMeta = self::getUserMeta($userID, array(), $addPrefixes);
+			$arrMeta = HelperProviderUC::neutralizeUntrustedShortcodes($arrMeta);
 
 			return ($arrMeta);
 		}
 
 		$objAcf = self::getObjAcfIntegrate();
 		$arrCustomFields = $objAcf->getAcfFields($userID, "user", $addPrefixes);
+		$arrCustomFields = HelperProviderUC::neutralizeUntrustedShortcodes($arrCustomFields);
 
 		self::$cacheUserCustomFields[$cacheKey] = $arrCustomFields;
 
@@ -3851,8 +3868,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 			$arrOutput[$key] = $metaValue;
 		}
-		
-		
+
+		$arrOutput = HelperProviderUC::neutralizeUntrustedShortcodes($arrOutput);
 		
 		return ($arrOutput);
 	}
@@ -3958,6 +3975,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 		$arrData = apply_filters("uelm_get_user_data", $arrData);
 		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy hook name kept for existing callbacks.
 		$arrData = apply_filters("unlimited_elements_get_user_data", $arrData);
+
+		$arrData = HelperProviderUC::neutralizeUntrustedShortcodes($arrData, array("url_posts", "avatar_url"));
 
 		return ($arrData);
 	}
@@ -4191,6 +4210,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 			$html = "<a href='{$url}' {$addHtml}>{$title}</a>";
 
 			$item["html_link"] = $html;
+
+			$item = HelperProviderUC::neutralizeUntrustedShortcodes($item, array("url"));
 
 			$arrItemsData[] = $item;
 		}
@@ -4522,6 +4543,47 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 			
 			return(false);
 		}
+
+		/**
+		 * true when an enqueued script, or a dependency of one, still requires this handle
+		 */
+		private static function isScriptRequiredByEnqueued($handle, &$seen = null){
+
+			global $wp_scripts;
+
+			if(empty($wp_scripts) || empty($handle))
+				return(false);
+
+			if($seen === null)
+				$seen = array();
+
+			if(isset($seen[$handle]))
+				return(false);
+
+			$seen[$handle] = true;
+
+			$queue = $wp_scripts->queue;
+
+			if(is_array($queue) && in_array($handle, $queue, true))
+				return(true);
+
+			if(empty($wp_scripts->registered))
+				return(false);
+
+			foreach($wp_scripts->registered as $otherHandle => $script){
+
+				if(empty($script->deps) || is_array($script->deps) == false)
+					continue;
+
+				if(in_array($handle, $script->deps, true) == false)
+					continue;
+
+				if(self::isScriptRequiredByEnqueued($otherHandle, $seen) == true)
+					return(true);
+			}
+
+			return(false);
+		}
 		
 		
 		/**
@@ -4570,6 +4632,17 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 							if($showDebug == true)
 								$arrSkippedScripts[] = "$handle | ".$script->src." | search: $filename";
 							
+							continue;
+						}
+
+						// WordPress 6.9.1 warns when a queued script depends on a handle that was deregistered.
+						if(self::isScriptRequiredByEnqueued($handle) == true){
+
+							$skipped = true;
+
+							if($showDebug == true)
+								$arrSkippedScripts[] = "$handle | ".$script->src." | search: $filename | kept: required dependency";
+
 							continue;
 						}
 						

@@ -365,6 +365,8 @@ class UniteCreatorAcfIntegrate{
 			$arrValues[$key."_displayname"] = UniteFunctionsUC::getVal($arrUser, "display_name");
 			$arrValues[$key."_email"] = UniteFunctionsUC::getVal($arrUser, "user_email");
 			$arrValues[$key."_avatar"] = UniteFunctionsUC::getVal($arrUser, "user_avatar");
+
+			$arrValues = HelperProviderUC::neutralizeUntrustedShortcodes($arrValues, array($key."_avatar"));
 						
 			return($arrValues);
 		}

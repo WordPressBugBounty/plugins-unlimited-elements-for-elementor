@@ -1875,6 +1875,45 @@ class HelperProviderUC{
 	}
 
 	/**
+	 * Break shortcode tags in untrusted values so later do_shortcode() leaves them as text.
+	 * A zero-width space after "[" keeps the original brackets visible.
+	 * Administrator template shortcodes stay unchanged.
+	 */
+	public static function neutralizeUntrustedShortcodes($value, $arrSkipKeys = array()){
+
+		if(is_array($value) == true){
+
+			if(is_array($arrSkipKeys) == false)
+				$arrSkipKeys = array();
+
+			$arrSkipKeys = UniteFunctionsUC::arrayToAssoc($arrSkipKeys);
+
+			foreach($value as $key => $itemValue){
+
+				if(isset($arrSkipKeys[$key]) == true)
+					continue;
+
+				$value[$key] = self::neutralizeUntrustedShortcodes($itemValue, $arrSkipKeys);
+			}
+
+			return($value);
+		}
+
+		if(is_string($value) == false || $value === "")
+			return($value);
+
+		if(strpos($value, "[") === false)
+			return($value);
+
+		$neutralized = preg_replace('/\[(?=\/?[A-Za-z_])/', "[\u{200B}", $value);
+
+		if(is_string($neutralized) == false)
+			return($value);
+
+		return($neutralized);
+	}
+
+	/**
 	 * verify admin permisison of the plugin, use it before ajax actions
 	 */
 	public static function verifyAdminPermission(){

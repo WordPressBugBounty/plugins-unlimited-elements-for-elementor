@@ -1,5 +1,9 @@
 
 
+version 2.0.32:
+
+* Fix: on a WPML translated page, a widget image uses the translated attachment for the alt text, title, caption, and description, not only the file URL
+* Fix: handled some security issues from patchstack
 
 version 2.0.31:
 

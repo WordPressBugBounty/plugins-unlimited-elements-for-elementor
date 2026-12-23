@@ -3437,6 +3437,7 @@ $css
 
 						$arrRecords = array();
 						$arrItemData = UniteProviderFunctionsUC::applyFilters(UniteCreatorFilters::FILTER_GET_DATASET_RECORDS, $arrRecords, $datasetType, $datasetQuery);
+						$arrItemData = HelperProviderUC::neutralizeUntrustedShortcodes($arrItemData);
 
 						if(!empty($arrItemData)){
 							$paramName = $paramDataset["name"];

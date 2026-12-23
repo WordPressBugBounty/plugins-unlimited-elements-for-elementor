@@ -228,7 +228,7 @@ class UniteCreatorGutenbergIntegrate{
 		$handle = 'uc_gutenberg_integrate';
 		$styleUrl = GlobalsUnlimitedElements::$urlPluginGutenberg. 'assets/gutenberg_integrate.css';
 		$scriptUrl = GlobalsUnlimitedElements::$urlPluginGutenberg . 'assets/gutenberg_integrate.js';
-		$scriptDeps = array('jquery', 'wp-block-editor', 'wp-blocks', 'wp-components', 'wp-data', 'wp-element');
+		$scriptDeps = array('jquery', 'wp-block-editor', 'wp-blocks', 'wp-components', 'wp-compose', 'wp-data', 'wp-element');
 		
 		HelperUC::addStyleAbsoluteUrl($styleUrl, $handle);
 		HelperUC::addScriptAbsoluteUrl($scriptUrl, $handle, false, $scriptDeps);
@@ -341,13 +341,14 @@ class UniteCreatorGutenbergIntegrate{
 	 * @return array
 	 */
 	public function getPostBlocks($postId = null){
+
+		$post = get_post($postId);
+
 		if(empty($post))
 			return(array());
-			
-		$post = get_post($postId);
-		
+
 		if(isset($post->post_content) == false)
-			return(false);
+			return(array());
 		
 		$blocks = parse_blocks($post->post_content);
 		
